@@ -19,3 +19,4 @@ build/
 !test/stub/html_data.h
 !test/stub/version.h
 .vscode
+/release/
