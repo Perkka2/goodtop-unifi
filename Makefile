@@ -142,6 +142,28 @@ ifeq ($(CI),1)
 	CC_FLAGS += --Werror
 endif
 
+# FLASH_DUMP=1: GET /flash.bin?NN serves 32 KiB flash block NN to a logged-in
+# user, and a staged image that fails its CRC is kept instead of erased, so a
+# switch can be backed up over the network without a programmer.
+ifneq ($(FLASH_DUMP),)
+	CC_FLAGS += -DFLASH_DUMP
+endif
+
+# UniFi device emulation. The UniFi identity is separate from the hardware
+# MACHINE: e.g. make MACHINE=SWTG024AS_A_2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+ifneq ($(UNIFI_MODEL),)
+	CC_FLAGS += -DUNIFI -DUNIFI_MODEL=\"$(UNIFI_MODEL)\"
+ifeq ($(FLASH_DUMP),)
+	CC_FLAGS += -DFLASH_DUMP
+endif
+ifneq ($(UNIFI_VERSION),)
+	CC_FLAGS += -DUNIFI_VERSION=\"$(UNIFI_VERSION)\"
+endif
+ifneq ($(UNIFI_MODEL_DISPLAY),)
+	CC_FLAGS += -DUNIFI_MODEL_DISPLAY=\"$(UNIFI_MODEL_DISPLAY)\"
+endif
+endif
+
 ifndef BUILDDIR
 	BUILDDIR = output/$(MACHINE)
 endif
@@ -207,6 +229,7 @@ create_build_dir: $(SDCC)
 	mkdir -p "$(BUILDDIR)/machine/pcb"
 	mkdir -p "$(BUILDDIR)/crypto"
 	mkdir -p "$(BUILDDIR)/poe/firmware"
+	mkdir -p "$(BUILDDIR)/unifi"
 
 $(MACHINE_REGISTRY):
 	@echo "ERROR: machine registry is missing (expected $(MACHINE_REGISTRY))." >&2
@@ -289,6 +312,22 @@ SRCS += \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
 SRCS += $(POE_SRCS) $(POE_FW_SRC)
+ifneq ($(UNIFI_MODEL),)
+# The agent lives in BANK5: flash 0x34000-0x3ffff, below the web UI data at 0x40000
+LINK_BANKS = -Wl-bBANK5=0x54000
+SRCS += \
+	unifi/uf_agent.c \
+	unifi/uf_cfg.c \
+	unifi/uf_crypto.c \
+	unifi/uf_http.c \
+	unifi/uf_hw.c \
+	unifi/uf_json.c \
+	unifi/uf_msg.c \
+	unifi/uf_store.c \
+	unifi/uf_tnbu.c \
+	unifi/uf_uip.c \
+	unifi/uf_util.c
+endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
@@ -397,7 +436,7 @@ $(BUILDDIR)/%.rel: %.asm $(CCFLAGS_STAMP) | create_build_dir
 
 # Keep the reset vector first in HOME and append the machine descriptor last.
 $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(MACHINE_OBJ)
-	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
+	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 $(LINK_BANKS) -Wl-r -o $@ $^
 
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
