@@ -64,12 +64,16 @@ static void cstr(UF_C const char * UF_X s)
 	put('"');
 }
 
-/* Decimal of the big-endian unsigned integer in w_num[8 - n .. 8) */
-static void num_be(UF_X uint8_t n)
+static UF_X uint8_t w_nd;
+
+/* Decimal digits of the big-endian unsigned integer in w_num[8 - n .. 8) into
+ * w_dig[0 .. w_nd), least significant first */
+static void digits(UF_X uint8_t n)
 {
-	UF_X uint8_t i, nd = 0, nz;
+	UF_X uint8_t i, nz;
 	UF_X uint16_t r;
 
+	w_nd = 0;
 	do {
 		r = 0;
 		nz = 0;
@@ -79,10 +83,15 @@ static void num_be(UF_X uint8_t n)
 			r %= 10;
 			nz |= w_num[i];
 		}
-		w_dig[nd++] = (uint8_t)('0' + r);
+		w_dig[w_nd++] = (uint8_t)('0' + r);
 	} while (nz);
-	while (nd)
-		put(w_dig[--nd]);
+}
+
+static void num_be(UF_X uint8_t n)
+{
+	digits(n);
+	while (w_nd)
+		put(w_dig[--w_nd]);
 }
 
 static void u32(UF_X uint32_t v)
@@ -212,6 +221,40 @@ uint16_t uf_disc_build(UF_X uint8_t * UF_X buf) UF_BANKED
 	return w_len;
 }
 
+#if UF_POE_PORTS
+static UF_X uint16_t w_pv, w_pma;
+static UF_X uint32_t w_pmw;
+
+/* v / 1000 with two decimals, as a JSON string. Built on the digit loop of
+ * num_be: internal RAM has no room for the 32-bit division helpers. */
+static void milli(UF_X uint32_t v)
+{
+	UF_X uint8_t i;
+
+	w_num[4] = (uint8_t)(v >> 24); w_num[5] = (uint8_t)(v >> 16);
+	w_num[6] = (uint8_t)(v >> 8); w_num[7] = (uint8_t)v;
+	digits(4);
+	put('"');
+	if (w_nd <= 3)
+		put('0');
+	else
+		for (i = w_nd; i > 3; i--)
+			put(w_dig[i - 1]);
+	put('.');
+	put(w_nd > 2 ? w_dig[2] : '0');
+	put(w_nd > 1 ? w_dig[1] : '0');
+	put('"');
+}
+
+/* Whole number with ".00" */
+static void whole(UF_X uint16_t v)
+{
+	put('"');
+	u32(v);
+	lit(".00\"");
+}
+#endif
+
 static void port_entry(UF_X uint8_t i)
 {
 	UF_X struct uf_tport * UF_X p = &uf_tele.p[i];
@@ -243,11 +286,32 @@ static void port_entry(UF_X uint8_t i)
 #endif
 		lit(",\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":[10,100,1000,2500]");
 #if UF_POE_PORTS
-	/* The PoE hardware runs by itself: PoE ports report no power drawn */
-	if (i < UF_POE_PORTS)
-		lit(",\"port_poe\":true,\"poe_caps\":7,\"poe_enable\":false,\"poe_good\":false,\"poe_mode\":\"auto\""
-		    ",\"poe_class\":\"Unknown\",\"poe_power\":\"0.00\",\"poe_voltage\":\"0.00\",\"poe_current\":\"0.00\"");
-	else
+	if (i < UF_POE_PORTS) {
+		lit(",\"port_poe\":true,\"poe_caps\":7");
+		key("poe_mode"); cstr(p->poe_admin ? "auto" : "off");
+		key("poe_enable"); bool_(p->poe_on);
+		key("poe_good"); bool_(p->poe_on);
+		key("poe_class");
+		if (p->poe_on && p->poe_class <= 8) {
+			lit("\"Class ");
+			u32(p->poe_class);
+			put('"');
+		} else {
+			cstr("Unknown");
+		}
+		/* Operands in XDATA first: SDCC would spill them to internal RAM */
+		w_pv = w_pma = 0;
+		if (p->poe_on) {
+			w_pv = p->poe_volt;
+			w_pma = p->poe_ma;
+		}
+		w_pmw = w_pv;
+		w_pmw *= w_pma;
+		key("poe_power"); milli(w_pmw);
+		key("poe_voltage"); whole(w_pv);
+		/* mA, as UniFi switches report it */
+		key("poe_current"); whole(w_pma);
+	} else
 #endif
 		lit(",\"port_poe\":false,\"poe_caps\":0");
 	lit(",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0"

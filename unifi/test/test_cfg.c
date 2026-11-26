@@ -163,6 +163,15 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.member[0], UF_PALL);
 	CHECK_EQ(uf_sys.n_unknown, 2);
 	CHECK_STR(uf_sys.unknown[0], "switch.port.2.isolation");
+#if UF_POE_PORTS
+	/* PoE off on port 2, a powering mode on port 3, nothing said about the rest */
+	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.poe=off\nswitch.port.3.poe=auto\n"), 0);
+	CHECK_EQ(uf_plan.poe_off, 0x02);
+	CHECK_EQ(uf_sys.n_unknown, 0);
+#else
+	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.poe=off\n"), 0);
+	CHECK_EQ(uf_sys.n_unknown, 1);
+#endif
 	/* port disable as sent by Network 10.6.109 */
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.status=disabled\n"), 0);
 	CHECK_EQ(uf_plan.enable, 0x1d | HI);

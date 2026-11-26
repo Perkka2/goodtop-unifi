@@ -193,6 +193,32 @@ static uint32_t stat32(__xdata uint16_t reg)
 	return ((uint32_t)sfr_data[0] << 24) | ((uint32_t)sfr_data[1] << 16) | ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
 }
 
+#if UF_POE_PORTS
+/* PoE state of UniFi port h_i + 1. PoE port n is front-panel port n, as UniFi
+ * port n is. Kept apart from uh_telemetry and without a port pointer, which
+ * SDCC would hold in internal RAM across the calls. */
+static void tele_poe(void)
+{
+#ifdef POE_PRESENT
+	if (h_i < UF_POE_PORTS) {
+		poe_port_num = h_i;
+		poe_get_port();
+		uf_tele.p[h_i].poe_admin = poe_st_admin;
+		uf_tele.p[h_i].poe_on = poe_st_on;
+		uf_tele.p[h_i].poe_class = poe_st_class;
+		uf_tele.p[h_i].poe_volt = poe_st_volt;
+		uf_tele.p[h_i].poe_ma = poe_st_ma;
+		return;
+	}
+#endif
+	uf_tele.p[h_i].poe_admin = 0;
+	uf_tele.p[h_i].poe_on = 0;
+	uf_tele.p[h_i].poe_class = 0xff;
+	uf_tele.p[h_i].poe_volt = 0;
+	uf_tele.p[h_i].poe_ma = 0;
+}
+#endif
+
 void uh_telemetry(void) __banked
 {
 	__xdata struct uf_tport * __xdata t;
@@ -202,6 +228,9 @@ void uh_telemetry(void) __banked
 		t = &uf_tele.p[h_i];
 		h_l = log_port(h_i + 1);
 		t->enabled = uf_live.nv == 0xff || (uf_live.enable & UF_PBIT(h_i));
+#if UF_POE_PORTS
+		tele_poe();
+#endif
 		if (h_l == 0xff) {
 			t->up = 0;
 			t->speed = 0;
@@ -368,6 +397,14 @@ uint8_t uh_apply(void) __banked
 			phy_set_speed();
 		}
 	}
+#if UF_POE_PORTS && defined(POE_PRESENT)
+	/* PoE: every port is on after boot; only changes go to the controller chip */
+	for (i = 0; i < UF_POE_PORTS; i++) {
+		bit = UF_PBIT(i);
+		if ((uf_plan.poe_off & bit) != (uf_live.nv == 0xff ? 0 : (uf_live.poe_off & bit)))
+			poe_port_set(i, (uf_plan.poe_off & bit) ? 0 : 1);
+	}
+#endif
 	/* 4. Read back */
 	for (i = 0; i < uf_plan.nv; i++) {
 		h_vid = uf_plan.vid[i];
@@ -643,6 +680,11 @@ static void status(void)
 	itoa(uf_agent.last_cfg_err);
 	print_string(" apply error: ");
 	itoa(uf_agent.last_apply_err);
+	print_string("\n Unhandled keys:");
+	for (h_i = 0; h_i < uf_sys.n_unknown; h_i++) {
+		write_char(' ');
+		print_string_x(uf_sys.unknown[h_i]);
+	}
 	print_string("\n Store slot: ");
 	itoa(uf_store_slot);
 	print_string(" seq ");

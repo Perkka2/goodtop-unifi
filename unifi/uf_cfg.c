@@ -6,6 +6,8 @@
  *   switch.vlan.<V>.id=<vid>  .mode=untagged|tagged  .status=enabled
  *   switch.vlan.<V>.port.<P>.mode=untagged|tagged|exclude
  *   switch.port.<P>.name=..  .opmode=switch  .pvid=<vid>  .status=disabled
+ *   switch.port.<P>.poe=auto|off  (PoE models; from memory of UniFi switch
+ *   configurations, not yet seen from this controller)
  * (status is only sent for a disabled port; Network 10.6.109)
  * A VLAN's mode is the membership of every port without a port override.
  */
@@ -331,6 +333,11 @@ static void sys_port_line(void)
 	} else if (key_rest_is("opmode")) {
 		if (!val_is("switch"))
 			{ sys_fail(UF_CE_OPMODE); return; }
+#if UF_POE_PORTS
+	} else if (key_rest_is("poe")) {
+		/* off, or a powering mode (auto, pasv24, passthrough): all on */
+		sp->poe_off = val_is("off");
+#endif
 	} else if (key_rest_is("name")) {
 		for (i = 0; vs + i < ve && i < UF_NAME_LEN - 1; i++) {
 			c = vs[i];
@@ -426,6 +433,11 @@ uint8_t uf_plan_build(void) UF_BANKED
 	for (p_j = 0; p_j < UF_NPORTS; p_j++)
 		if (uf_sys.p[p_j].disabled)
 			uf_plan.enable &= (uf_pmask_t)~UF_PBIT(p_j);
+#if UF_POE_PORTS
+	for (p_j = 0; p_j < UF_POE_PORTS; p_j++)
+		if (uf_sys.p[p_j].poe_off)
+			uf_plan.poe_off |= UF_PBIT(p_j);
+#endif
 	return UF_CE_NONE;
 }
 

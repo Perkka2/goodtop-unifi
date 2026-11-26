@@ -163,6 +163,9 @@ static void inform_worst_case(void)
 	uf_live.has_name = UF_PALL;
 	for (int i = 0; i < UF_NPORTS; i++) {
 		uf_tele.p[i].speed = 10000;
+#if UF_POE_PORTS
+		uf_tele.p[i].poe_class = 8;
+#endif
 		memset(uf_live.name[i], '"', UF_NAME_LEN - 1);	/* escaped: two bytes each */
 	}
 	/* what uf_agent leaves for the JSON: HTTP header, TNBU header, GCM tag */
@@ -229,6 +232,11 @@ static void pending_and_adoption(void)
 #if UF_POE_PORTS
 	CHECK(strstr(plain, "\"port_idx\":1,\"name\":\"Port 1\""));
 	CHECK(strstr(plain, "\"port_poe\":true,\"poe_caps\":7"));
+	/* port 2 powers a class 4 device at 52 V, 74 mA; PoE is off on port 4 */
+	CHECK(strstr(plain, "\"poe_mode\":\"auto\",\"poe_enable\":true,\"poe_good\":true,\"poe_class\":\"Class 4\""
+			    ",\"poe_power\":\"3.84\",\"poe_voltage\":\"52.00\",\"poe_current\":\"74.00\""));
+	CHECK(strstr(plain, "\"poe_mode\":\"off\",\"poe_enable\":false,\"poe_good\":false,\"poe_class\":\"Unknown\""
+			    ",\"poe_power\":\"0.00\""));
 #else
 	CHECK(!strstr(plain, "\"port_poe\":true"));
 #endif

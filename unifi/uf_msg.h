@@ -17,6 +17,13 @@ struct uf_tport {
 	uint32_t rx_err;
 	uint32_t tx_err;
 	uint16_t macs;
+#if UF_POE_PORTS
+	uint8_t poe_admin;	/* PoE enabled on the port */
+	uint8_t poe_on;		/* delivering power */
+	uint8_t poe_class;	/* 0..8, 0xff unknown */
+	uint8_t poe_volt;	/* volts */
+	uint16_t poe_ma;
+#endif
 };
 
 struct uf_tele {

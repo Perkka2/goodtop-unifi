@@ -59,6 +59,7 @@ struct uf_sport {
 	uint16_t pvid;
 	uint8_t disabled;
 	uint8_t has_name;
+	uint8_t poe_off;
 	char name[UF_NAME_LEN];
 };
 
@@ -84,6 +85,9 @@ struct uf_plan {
 	uf_pmask_t enable;
 	uf_pmask_t has_name;
 	char name[UF_NPORTS][UF_NAME_LEN];
+#if UF_POE_PORTS
+	uf_pmask_t poe_off;	/* PoE switched off by the controller */
+#endif
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;

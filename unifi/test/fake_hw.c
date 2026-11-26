@@ -115,6 +115,13 @@ void uh_telemetry(void)
 		p->tx_pkts[0] = (i == 2) ? 0x01 : 0;	/* > 2^56, exercises 64-bit decimal */
 		p->rx_err = (uint32_t)i;
 		p->macs = (uint16_t)i;
+#if UF_POE_PORTS
+		p->poe_admin = i != 3;
+		p->poe_on = i == 1;
+		p->poe_class = i == 1 ? 4 : 0xff;
+		p->poe_volt = 52;
+		p->poe_ma = 74;
+#endif
 	}
 }
 
