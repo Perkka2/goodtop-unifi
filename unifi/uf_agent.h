@@ -13,8 +13,13 @@
 #ifndef UF_RX_SIZE
 #define UF_RX_SIZE	8192
 #endif
+/* The inform JSON takes about 0.6 KiB per reported port */
 #ifndef UF_TX_SIZE
+#if UF_NPORTS <= 5
 #define UF_TX_SIZE	5120
+#else
+#define UF_TX_SIZE	8704
+#endif
 #endif
 
 /* Agent phases */

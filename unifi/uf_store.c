@@ -8,7 +8,7 @@
  *   42 cfgversion (33, NUL-terminated)
  *   76 reported firmware version (20, NUL-terminated, "" = built-in)
  *   96 plan: struct uf_plan as the firmware lays it out (plan size bytes)
- *   508 CRC-32 of bytes 0..507
+ *   UF_REC_LEN - 4: CRC-32 of everything before it
  */
 #include "uf_store.h"
 #include "uf_hw.h"
@@ -76,8 +76,11 @@ static uint32_t get32(UF_X const uint8_t * UF_X p)
 	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint16_t)p[2] << 8) | p[3];
 }
 
-#if PLAN_OFF + 320 > CRC_OFF
-#error "store record too small"
+/* Fails to compile when the plan does not fit the record */
+typedef char uf_store_plan_fits[(PLAN_OFF + sizeof(struct uf_plan) <= CRC_OFF) ? 1 : -1];
+
+#if UF_REC_LEN % SCAN_CHUNK
+#error "UF_REC_LEN must be a multiple of SCAN_CHUNK"
 #endif
 
 void uf_store_encode(UF_X uint8_t * UF_X r) UF_BANKED

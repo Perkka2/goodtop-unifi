@@ -6,10 +6,15 @@
  * there prevents it). Without "unifi controller" it informs the network's
  * gateway, which is the controller on a UniFi gateway (UCG, UDM, ...).
  *
- * UniFi port p (1..5) is front-panel port p, i.e. logical port
- * machine.phys_to_log_port[p - 1]. Other logical ports, the SFP+ in
- * particular, are never reported and never changed by the controller; VLAN
- * writes keep their existing membership.
+ * UniFi port p is front-panel port p, i.e. logical port
+ * machine.phys_to_log_port[p - 1]. In the default five-port shape the other
+ * logical ports, the SFP+ in particular, are never reported and never changed
+ * by the controller; VLAN writes keep their existing membership.
+ *
+ * With UF_PORT_DUMMY set that UniFi port has no hardware: it reports down and
+ * its configuration is accepted without effect, and the UniFi ports above it
+ * are the front-panel ports one lower. UF_PORT_SFP is reported with its VLANs
+ * and name applied; it has no copper PHY, so disabling it has no effect.
  */
 #include <stdint.h>
 #include "rtl837x_common.h"
@@ -34,6 +39,10 @@
 #pragma constseg BANK5
 
 #define DISC_PORT	10001
+
+#if UF_NPORTS - (UF_PORT_DUMMY ? 1 : 0) > 9
+#error "more UniFi ports than the switch has front-panel ports"
+#endif
 
 extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
@@ -145,8 +154,15 @@ uint8_t uh_ip(__xdata uint8_t * __xdata ip) __banked
 	return !dhcp_state.state || dhcp_state.state == DHCP_LEASING;
 }
 
+/* Logical port of UniFi port p, 0xff when it has no hardware */
 static uint8_t log_port(__xdata uint8_t p)
 {
+#if UF_PORT_DUMMY
+	if (p == UF_PORT_DUMMY)
+		return 0xff;
+	if (p > UF_PORT_DUMMY)
+		p--;
+#endif
 	return machine.phys_to_log_port[p - 1];
 }
 
@@ -185,14 +201,25 @@ void uh_telemetry(void) __banked
 	for (h_i = 0; h_i < UF_NPORTS; h_i++) {
 		t = &uf_tele.p[h_i];
 		h_l = log_port(h_i + 1);
-		t->enabled = uf_live.nv == 0xff || (uf_live.enable & (1 << h_i));
+		t->enabled = uf_live.nv == 0xff || (uf_live.enable & UF_PBIT(h_i));
+		if (h_l == 0xff) {
+			t->up = 0;
+			t->speed = 0;
+			t->full_duplex = 0;
+			memset(t->tx_pkts, 0, 8);
+			memset(t->rx_pkts, 0, 8);
+			t->tx_err = t->rx_err = 0;
+			continue;
+		}
 		code = link_speed_code();
 		t->up = code != 0xff;
 		switch (code) {
 		case 0: t->speed = 10; break;
 		case 1: t->speed = 100; break;
 		case 2: t->speed = 1000; break;
+		case 4: t->speed = 10000; break;
 		case 5: t->speed = 2500; break;
+		case 6: t->speed = 5000; break;
 		default: t->speed = 0; break;
 		}
 		/* 1G and above are full duplex only; 10/100 duplex is not read yet */
@@ -211,6 +238,8 @@ uint8_t uh_uplink(void) __banked
 {
 	if (uplink_forced)
 		return uplink_forced;
+	if (uplink_log == 0xff)
+		return 0;
 	for (h_i = 1; h_i <= UF_NPORTS; h_i++)
 		if (log_port(h_i) == uplink_log)
 			return h_i;
@@ -226,33 +255,38 @@ static void vlan_read(void)
 	h_tag = h_mem & ~((uint16_t)(h_m >> 10) & 0x3ff);
 }
 
-/* Logical mask of the five copper ports */
+/* Logical mask of the ports the controller manages */
 static uint16_t copper_mask(void)
 {
 	__xdata uint16_t m = 0;
 
-	for (h_i = 1; h_i <= UF_NPORTS; h_i++)
-		m |= (uint16_t)1 << log_port(h_i);
+	for (h_i = 1; h_i <= UF_NPORTS; h_i++) {
+		h_b = log_port(h_i);
+		if (h_b != 0xff)
+			m |= (uint16_t)1 << h_b;
+	}
 	return m;
 }
 
 /* UniFi port mask to logical port mask */
-static uint16_t to_logical(__xdata uint8_t mask)
+static uint16_t to_logical(__xdata uf_pmask_t mask)
 {
 	__xdata uint16_t m = 0;
 
-	for (h_i = 0; h_i < UF_NPORTS; h_i++)
-		if (mask & (1 << h_i))
-			m |= (uint16_t)1 << log_port(h_i + 1);
+	for (h_i = 0; h_i < UF_NPORTS; h_i++) {
+		h_b = log_port(h_i + 1);
+		if ((mask & UF_PBIT(h_i)) && h_b != 0xff)
+			m |= (uint16_t)1 << h_b;
+	}
 	return m;
 }
 
 /*
- * Writes VLAN h_vid with the copper membership given in UniFi masks, keeping
- * every other port's current membership (SFP+, CPU). An empty result deletes
+ * Writes VLAN h_vid with the managed ports' membership given in UniFi masks,
+ * keeping every other port's current membership (CPU, unmanaged SFP+). An empty result deletes
  * the VLAN, except VLAN 1.
  */
-static void vlan_write(__xdata uint8_t member, __xdata uint8_t tagged)
+static void vlan_write(__xdata uf_pmask_t member, __xdata uf_pmask_t tagged)
 {
 	__xdata uint16_t cu = copper_mask();
 
@@ -268,7 +302,7 @@ static void vlan_write(__xdata uint8_t member, __xdata uint8_t tagged)
 		vlan_create();
 }
 
-static uint8_t vlan_check(__xdata uint8_t member, __xdata uint8_t tagged)
+static uint8_t vlan_check(__xdata uf_pmask_t member, __xdata uf_pmask_t tagged)
 {
 	__xdata uint16_t cu = copper_mask();
 
@@ -286,7 +320,8 @@ static uint8_t in_plan(void)
 
 uint8_t uh_apply(void) __banked
 {
-	__xdata uint8_t i, bit;
+	__xdata uint8_t i;
+	__xdata uf_pmask_t bit;
 	__xdata uint16_t t0 = ticks16();
 
 	/* 1. VLANs in the plan */
@@ -313,13 +348,18 @@ uint8_t uh_apply(void) __banked
 	}
 	/* 3. Port settings */
 	for (i = 0; i < UF_NPORTS; i++) {
-		bit = 1 << i;
+		bit = UF_PBIT(i);
 		h_l = log_port(i + 1);
+		if (h_l == 0xff)
+			continue;
 		port_pvid_set(h_l, uf_plan.pvid[i]);
 		if (uf_plan.has_name & bit) {
 			memcpy(port_names[h_l], uf_plan.name[i], PORT_NAME_SIZE);
 			port_names[h_l][PORT_NAME_SIZE - 1] = 0;
 		}
+		/* An SFP+ port has no copper PHY to switch off */
+		if (machine.is_sfp[h_l])
+			continue;
 		/* Only touch the PHY on a change: forcing autoneg again drops the link */
 		if ((uf_plan.enable & bit) != (uf_live.nv == 0xff ? bit : (uf_live.enable & bit))) {
 			phy_settings.port = h_l;
@@ -334,9 +374,11 @@ uint8_t uh_apply(void) __banked
 		if (!vlan_check(uf_plan.member[i], uf_plan.tagged[i]))
 			return UF_AE_VERIFY;
 	}
-	for (i = 0; i < UF_NPORTS; i++)
-		if (port_pvid_get(log_port(i + 1)) != uf_plan.pvid[i])
+	for (i = 0; i < UF_NPORTS; i++) {
+		h_l = log_port(i + 1);
+		if (h_l != 0xff && port_pvid_get(h_l) != uf_plan.pvid[i])
 			return UF_AE_VERIFY;
+	}
 	t0 = ticks16() - t0;
 	if (t0 > uf_t_apply_max)
 		uf_t_apply_max = t0;
@@ -494,7 +536,7 @@ void uf_glue_poll(void) __banked
 		uf_t_build_max = t0;
 }
 
-/* ---- CLI: unifi [status|controller <ip> [port]|on|off|forget|uplink <1-5|auto>] ---- */
+/* ---- CLI: unifi [status|controller <ip> [port]|on|off|forget|uplink <port|auto>] ---- */
 
 static uint8_t word_is(__xdata uint8_t w, __code const char * __xdata s)
 {
@@ -652,11 +694,11 @@ void uf_cli(void) __banked
 		v = word_num(2);
 		if (word_is(2, "auto"))
 			uplink_forced = 0;
-		else if (v >= 1 && v <= UF_NPORTS)
+		else if (v >= 1 && v <= UF_NPORTS && v != UF_PORT_DUMMY)
 			uplink_forced = (uint8_t)v;
 		else
-			print_string("unifi uplink <1-5|auto>\n");
+			print_string("unifi uplink <port|auto>\n");
 	} else {
-		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <1-5|auto>|discovery on|off]\n");
+		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <port|auto>|discovery on|off]\n");
 	}
 }

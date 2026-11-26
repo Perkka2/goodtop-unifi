@@ -2,7 +2,7 @@
  * Controller configuration: mgmt_cfg and system_cfg parsing, the staged switch
  * model, the plan derived from it, and the management-path guard.
  *
- * UniFi port numbers 1..5 are used throughout; bit (p - 1) of a port mask is
+ * UniFi port numbers 1..UF_NPORTS are used throughout; bit (p - 1) of a port mask is
  * UniFi port p. Hardware numbering is only known to the apply layer.
  */
 #ifndef _UF_CFG_H_
@@ -78,11 +78,11 @@ struct uf_plan {
 	uint16_t mgmt_vlan;
 	uint8_t nv;
 	uint16_t vid[UF_MAX_VLANS];
-	uint8_t member[UF_MAX_VLANS];
-	uint8_t tagged[UF_MAX_VLANS];
+	uf_pmask_t member[UF_MAX_VLANS];
+	uf_pmask_t tagged[UF_MAX_VLANS];
 	uint16_t pvid[UF_NPORTS];
-	uint8_t enable;
-	uint8_t has_name;
+	uf_pmask_t enable;
+	uf_pmask_t has_name;
 	char name[UF_NPORTS][UF_NAME_LEN];
 };
 
@@ -96,9 +96,9 @@ void uf_mgmt_parse(UF_X const char * UF_X s) UF_BANKED;
 uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED;
 /* Resolves uf_sys into uf_plan */
 uint8_t uf_plan_build(void) UF_BANKED;
-/* Factory state for the five ports: VLAN 1 untagged everywhere, PVID 1, enabled */
+/* Factory state for the reported ports: VLAN 1 untagged everywhere, PVID 1, enabled */
 void uf_plan_default(void) UF_BANKED;
-/* Checks uf_plan keeps UniFi port uplink (1..5, 0 = unknown) reachable */
+/* Checks uf_plan keeps UniFi port uplink (1..UF_NPORTS, 0 = unknown) reachable */
 uint8_t uf_plan_protect(UF_X uint8_t uplink) UF_BANKED;
 
 #endif

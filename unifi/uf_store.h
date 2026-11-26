@@ -1,7 +1,7 @@
 /*
  * Persistent adoption state in two flash sectors.
  *
- * Each sector holds one 512-byte record with a sequence number and CRC-32:
+ * Each sector holds one record (UF_REC_LEN bytes) with a sequence number and CRC-32:
  * adoption state, the GCM nonce epoch, and the switch configuration last
  * applied from the controller with its cfgversion.
  * A commit always writes the sector that does not hold the newest valid
@@ -28,7 +28,12 @@
 #define UF_STORE_SLOT_B	0x181000UL
 #endif
 
+/* The applied plan is part of the record and grows with the port count */
+#if UF_NPORTS <= 5
 #define UF_REC_LEN	512
+#else
+#define UF_REC_LEN	1024
+#endif
 
 #define UF_SF_ADOPTED	0x01
 #define UF_SF_GCM	0x02

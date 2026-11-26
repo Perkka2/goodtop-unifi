@@ -212,7 +212,8 @@ void uf_mgmt_parse(UF_X const char * UF_X s) UF_BANKED
 }
 
 static UF_X uint16_t s_line;	/* system_cfg line being parsed */
-static UF_X uint8_t p_j, p_n, p_mem, p_tag;
+static UF_X uint8_t p_j, p_n;
+static UF_X uf_pmask_t p_mem, p_tag;
 static UF_X struct uf_svlan * UF_X p_sv;
 
 static void sys_fail(UF_X uint8_t e)
@@ -376,7 +377,8 @@ uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED
 
 uint8_t uf_plan_build(void) UF_BANKED
 {
-	UF_X uint8_t i, j, m, bit;
+	UF_X uint8_t i, j, m;
+	UF_X uf_pmask_t bit;
 
 	uf_memset((UF_X uint8_t *)&uf_plan, 0, sizeof(uf_plan));
 	if (uf_sys.err)
@@ -399,7 +401,7 @@ uint8_t uf_plan_build(void) UF_BANKED
 		p_mem = p_tag = 0;
 		for (p_j = 0; p_j < UF_NPORTS; p_j++) {
 			m = p_sv->port_mode[p_j] ? p_sv->port_mode[p_j] : p_sv->mode;
-			bit = (uint8_t)(1 << p_j);
+			bit = UF_PBIT(p_j);
 			if (m == UF_VM_UNTAGGED) {
 				p_mem |= bit;
 			} else if (m == UF_VM_TAGGED) {
@@ -416,14 +418,14 @@ uint8_t uf_plan_build(void) UF_BANKED
 	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
 		uf_plan.pvid[p_j] = uf_sys.p[p_j].pvid ? uf_sys.p[p_j].pvid : 1;
 		if (uf_sys.p[p_j].has_name) {
-			uf_plan.has_name |= (uint8_t)(1 << p_j);
+			uf_plan.has_name |= UF_PBIT(p_j);
 			uf_memcpy((UF_X uint8_t *)uf_plan.name[p_j], (UF_X uint8_t *)uf_sys.p[p_j].name, UF_NAME_LEN);
 		}
 	}
-	uf_plan.enable = (1 << UF_NPORTS) - 1;
+	uf_plan.enable = UF_PALL;
 	for (p_j = 0; p_j < UF_NPORTS; p_j++)
 		if (uf_sys.p[p_j].disabled)
-			uf_plan.enable &= (uint8_t)~(1 << p_j);
+			uf_plan.enable &= (uf_pmask_t)~UF_PBIT(p_j);
 	return UF_CE_NONE;
 }
 
@@ -433,19 +435,20 @@ void uf_plan_default(void) UF_BANKED
 	uf_plan.mgmt_vlan = 1;
 	uf_plan.nv = 1;
 	uf_plan.vid[0] = 1;
-	uf_plan.member[0] = (1 << UF_NPORTS) - 1;
+	uf_plan.member[0] = UF_PALL;
 	for (p_j = 0; p_j < UF_NPORTS; p_j++)
 		uf_plan.pvid[p_j] = 1;
-	uf_plan.enable = (1 << UF_NPORTS) - 1;
+	uf_plan.enable = UF_PALL;
 }
 
 uint8_t uf_plan_protect(UF_X uint8_t uplink) UF_BANKED
 {
-	UF_X uint8_t i, bit;
+	UF_X uint8_t i;
+	UF_X uf_pmask_t bit;
 
 	if (uplink < 1 || uplink > UF_NPORTS)
 		return UF_CE_UPLINK_UNKNOWN;
-	bit = (uint8_t)(1 << (uplink - 1));
+	bit = UF_PBIT(uplink - 1);
 	if (!(uf_plan.enable & bit))
 		return UF_CE_PROTECT_DISABLE;
 	/* The controller is reached through the uplink with the management VLAN

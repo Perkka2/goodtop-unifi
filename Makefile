@@ -165,6 +165,14 @@ endif
 ifneq ($(UNIFI_MODEL_DISPLAY),)
 	CC_FLAGS += -DUNIFI_MODEL_DISPLAY=\"$(UNIFI_MODEL_DISPLAY)\"
 endif
+# Port shape of the model (unifi/uf_port.h). The USW-Flex-2.5G-8 models report
+# ten ports and need an 8 + 1 SFP+ board; the default is the five-port shape.
+ifeq ($(UNIFI_MODEL),USWED36)
+	CC_FLAGS += -DUF_SHAPE_FLEX8
+endif
+ifeq ($(UNIFI_MODEL),USWED37)
+	CC_FLAGS += -DUF_SHAPE_FLEX8 -DUF_SHAPE_POE
+endif
 endif
 
 ifndef BUILDDIR

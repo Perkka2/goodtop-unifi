@@ -15,4 +15,20 @@ extern int ut_fail, ut_pass;
 	fprintf(stderr, "%s:%d: \"%s\" != \"%s\"\n", __FILE__, __LINE__, _a, _b); } } while (0)
 
 size_t ut_unhex(const char *s, uint8_t *out, size_t max);
+
+/* Port-shape helpers: the tests configure ports 1..5 explicitly; HI is the
+ * mask of the ports above them, which follow each VLAN's default mode */
+#include "../uf_port.h"
+#define HI		((uf_pmask_t)(UF_PALL & ~0x1f))
+#define UT_STR2(x)	#x
+#define UT_STR(x)	UT_STR2(x)
+#if UF_NPORTS == 10
+#define NPORTS_STR	"10"
+#define NPORTS_NEXT_STR	"11"
+#elif UF_NPORTS == 5
+#define NPORTS_STR	"5"
+#define NPORTS_NEXT_STR	"6"
+#else
+#error "add NPORTS_STR for this port shape"
+#endif
 #endif

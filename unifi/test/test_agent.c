@@ -143,6 +143,37 @@ static int log_has(const char *s)
 	return strstr(fk_log, s) != NULL;
 }
 
+/* Every port named to the limit and every counter at its maximum still has
+ * to fit the transmit buffer, or the device would stop informing */
+static void inform_worst_case(void)
+{
+	static uint8_t big[UF_TX_SIZE];
+	uint16_t n;
+
+	memset(&uf_self, 0xff, sizeof(uf_self));
+	memset(uf_self.cfgversion, 'c', UF_CFGVER_LEN - 1);
+	uf_self.cfgversion[UF_CFGVER_LEN - 1] = 0;
+	memset(uf_self.hostname, 'h', UF_NAME_LEN - 1);
+	uf_self.hostname[UF_NAME_LEN - 1] = 0;
+	memset(uf_self.version, '9', UF_FWVER_LEN - 1);
+	uf_self.version[UF_FWVER_LEN - 1] = 0;
+	uf_self.uplink = 1;
+	memset(&uf_tele, 0xff, sizeof(uf_tele));
+	memset(&uf_live, 0, sizeof(uf_live));
+	uf_live.has_name = UF_PALL;
+	for (int i = 0; i < UF_NPORTS; i++) {
+		uf_tele.p[i].speed = 10000;
+		memset(uf_live.name[i], '"', UF_NAME_LEN - 1);	/* escaped: two bytes each */
+	}
+	/* what uf_agent leaves for the JSON: HTTP header, TNBU header, GCM tag */
+	n = uf_inform_build(big, UF_TX_SIZE - UF_HTTP_HDR_MAX - UF_TNBU_HDR - 16);
+	CHECK(n > 0);
+	printf("worst-case inform: %u of %u bytes\n", n, (unsigned)(UF_TX_SIZE - UF_HTTP_HDR_MAX - UF_TNBU_HDR - 16));
+	memset(&uf_live, 0, sizeof(uf_live));
+	memset(&uf_tele, 0, sizeof(uf_tele));
+	memset(&uf_self, 0, sizeof(uf_self));
+}
+
 static void discovery_golden(void)
 {
 	FILE *f = fopen("disc_stubd.txt", "r");
@@ -193,9 +224,19 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"cfgversion\":\"?\""));
 	CHECK(strstr(plain, "\"mac\":\"02:11:22:33:44:55\""));
 	CHECK(strstr(plain, "\"serial\":\"021122334455\""));
-	CHECK(strstr(plain, "\"num_port\":5"));
+	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ","));
 	CHECK(strstr(plain, "\"port_poe\":false"));
-	CHECK(!strstr(plain, "\"port_idx\":6"));
+#if UF_POE_PORTS
+	CHECK(strstr(plain, "\"port_idx\":1,\"name\":\"Port 1\""));
+	CHECK(strstr(plain, "\"port_poe\":true,\"poe_caps\":7"));
+#else
+	CHECK(!strstr(plain, "\"port_poe\":true"));
+#endif
+#if UF_PORT_SFP
+	CHECK(strstr(plain, "\"media\":\"SFP+\""));
+#endif
+	CHECK(strstr(plain, "\"port_idx\":" NPORTS_STR ","));
+	CHECK(!strstr(plain, "\"port_idx\":" NPORTS_NEXT_STR ","));
 	CHECK(strstr(plain, "\"tx_packets\":72057594037927936"));	/* 2^56 */
 	{
 		FILE *f = fopen("inform_sample.json", "w");
@@ -238,7 +279,7 @@ static void pending_and_adoption(void)
 	respond(setparam_cfg, 2);
 	CHECK_EQ(fk_apply_count, 1);
 	CHECK_EQ(fk_applied.nv, 2);
-	CHECK_EQ(fk_applied.member[1], 0x17);
+	CHECK_EQ(fk_applied.member[1], 0x17 | HI);
 	CHECK_EQ(uf_agent.last_cfg_err, 0);
 	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
 	/* the cfgversion is reported back, with the second nonce */
@@ -402,7 +443,7 @@ static void reboot_resumes(void)
 	 * controller answers a rebooted device's "?" with noop */
 	CHECK_EQ(fk_apply_count, applies + 1);
 	CHECK_EQ(fk_applied.nv, 2);
-	CHECK_EQ(fk_applied.member[1], 0x17);
+	CHECK_EQ(fk_applied.member[1], 0x17 | HI);
 	CHECK_EQ(fk_applied.pvid[1], 2);
 	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
 	CHECK(run_until_busy(5));
@@ -431,10 +472,10 @@ static void forget(void)
 	/* ports are back to VLAN 1 untagged, PVID 1, enabled */
 	CHECK_EQ(fk_applied.nv, 1);
 	CHECK_EQ(fk_applied.vid[0], 1);
-	CHECK_EQ(fk_applied.member[0], 0x1f);
+	CHECK_EQ(fk_applied.member[0], UF_PALL);
 	CHECK_EQ(fk_applied.tagged[0], 0);
 	CHECK_EQ(fk_applied.pvid[2], 1);
-	CHECK_EQ(fk_applied.enable, 0x1f);
+	CHECK_EQ(fk_applied.enable, UF_PALL);
 	CHECK_EQ(uf_state.cfgversion[0], 0);
 	CHECK(!memcmp(uf_state.epoch, epoch, 8));
 	/* survives a reboot as unadopted, with the epoch kept */
@@ -700,6 +741,7 @@ void test_agent(void)
 	ut_unhex("ba86f2bbe107c7c57eb5f2690775c712", defkey, 16);
 	ut_unhex(AUTHKEY_HEX, authkey, 16);
 	build_messages();
+	inform_worst_case();
 	discovery_golden();
 	request_header();
 	xfer_and_resp();

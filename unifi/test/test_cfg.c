@@ -102,11 +102,11 @@ static void golden(void)
 	CHECK_EQ(uf_plan.vid[0], 1);
 	CHECK_EQ(uf_plan.vid[1], 2);
 	/* VLAN 1 (default untagged): port 1 and 4 by default, 3 and 5 tagged, 2 excluded */
-	CHECK_EQ(uf_plan.member[0], 0x1d);
+	CHECK_EQ(uf_plan.member[0], 0x1d | HI);
 	CHECK_EQ(uf_plan.tagged[0], 0x14);
 	/* VLAN 2 (default tagged): port 1 tagged, 2/3/5 untagged, 4 excluded */
-	CHECK_EQ(uf_plan.member[1], 0x17);
-	CHECK_EQ(uf_plan.tagged[1], 0x01);
+	CHECK_EQ(uf_plan.member[1], 0x17 | HI);
+	CHECK_EQ(uf_plan.tagged[1], 0x01 | HI);
 	CHECK_EQ(uf_plan.pvid[0], 1);
 	CHECK_EQ(uf_plan.pvid[1], 2);
 	CHECK_EQ(uf_plan.pvid[2], 2);
@@ -114,14 +114,14 @@ static void golden(void)
 	CHECK_EQ(uf_plan.pvid[4], 2);
 	CHECK_EQ(uf_plan.has_name, 0x1f);
 	CHECK_STR(uf_plan.name[4], "Port 5");
-	CHECK_EQ(uf_plan.enable, 0x1f);
+	CHECK_EQ(uf_plan.enable, UF_PALL);
 	/* uplink guard: ports 1 and 4 carry VLAN 1 untagged with PVID 1 */
 	CHECK_EQ(uf_plan_protect(1), UF_CE_NONE);
 	CHECK_EQ(uf_plan_protect(4), UF_CE_NONE);
 	CHECK_EQ(uf_plan_protect(2), UF_CE_PROTECT_VLAN);
 	CHECK_EQ(uf_plan_protect(3), UF_CE_PROTECT_VLAN);
 	CHECK_EQ(uf_plan_protect(0), UF_CE_UPLINK_UNKNOWN);
-	CHECK_EQ(uf_plan_protect(6), UF_CE_UPLINK_UNKNOWN);
+	CHECK_EQ(uf_plan_protect(UF_NPORTS + 1), UF_CE_UPLINK_UNKNOWN);
 }
 
 static uint8_t sys(const char *s)
@@ -136,7 +136,7 @@ static void system_cfg_cases(void)
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\n"
 		     "switch.vlan.2.id=10\nswitch.vlan.2.mode=exclude\n"
 		     "switch.port.3.pvid=10\nswitch.vlan.1.port.3.mode=exclude\nswitch.vlan.2.port.3.mode=untagged\n"), 0);
-	CHECK_EQ(uf_plan.member[0], 0x1b);
+	CHECK_EQ(uf_plan.member[0], 0x1b | HI);
 	CHECK_EQ(uf_plan.tagged[0], 0);
 	CHECK_EQ(uf_plan.member[1], 0x04);
 	CHECK_EQ(uf_plan.tagged[1], 0);
@@ -151,26 +151,26 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.tagged[1], 0x04);
 	CHECK_EQ(uf_plan.vid[2], 30);
 	CHECK_EQ(uf_plan.tagged[2], 0x04);
-	CHECK_EQ(uf_plan.member[0], 0x1f);
+	CHECK_EQ(uf_plan.member[0], UF_PALL);
 	/* disabled VLAN is left out */
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\n"
 		     "switch.vlan.2.id=2\nswitch.vlan.2.mode=tagged\nswitch.vlan.2.status=disabled\n"), 0);
 	CHECK_EQ(uf_plan.nv, 1);
-	/* ports outside 1..5 are ignored, unknown port keys are recorded */
-	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.vlan.1.port.6.mode=tagged\n"
-		     "switch.port.6.pvid=5\nswitch.port.2.isolation=enabled\nswitch.port.2.foo=1\n"
+	/* ports outside the shape are ignored, unknown port keys are recorded */
+	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.vlan.1.port.17.mode=tagged\n"
+		     "switch.port.17.pvid=5\nswitch.port.2.isolation=enabled\nswitch.port.2.foo=1\n"
 		     "switch.something_new=1\nunrelated.key=1\n# comment\n\n"), 0);
-	CHECK_EQ(uf_plan.member[0], 0x1f);
+	CHECK_EQ(uf_plan.member[0], UF_PALL);
 	CHECK_EQ(uf_sys.n_unknown, 2);
 	CHECK_STR(uf_sys.unknown[0], "switch.port.2.isolation");
 	/* port disable as sent by Network 10.6.109 */
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.status=disabled\n"), 0);
-	CHECK_EQ(uf_plan.enable, 0x1d);
+	CHECK_EQ(uf_plan.enable, 0x1d | HI);
 	CHECK_EQ(uf_sys.n_unknown, 0);
 	CHECK_EQ(uf_plan_protect(1), UF_CE_NONE);
 	CHECK_EQ(uf_plan_protect(2), UF_CE_PROTECT_DISABLE);
 	CHECK_EQ(sys("switch.port.2.status=enabled\n"), 0);
-	CHECK_EQ(uf_plan.enable, 0x1f);
+	CHECK_EQ(uf_plan.enable, UF_PALL);
 	CHECK_EQ(sys("switch.port.2.status=off\n"), UF_CE_VALUE);
 	/* errors reject the whole configuration */
 	CHECK_EQ(sys("switch.vlan.1.id=0\n"), UF_CE_VALUE);

@@ -220,7 +220,7 @@ static void port_entry(UF_X uint8_t i)
 	u32(i + 1);
 	key("name");
 	put('"');
-	if (uf_live.nv != 0xff && (uf_live.has_name & (1 << i))) {
+	if (uf_live.nv != 0xff && (uf_live.has_name & UF_PBIT(i))) {
 		xstr(uf_live.name[i]);
 	} else {
 		lit("Port ");
@@ -230,9 +230,27 @@ static void port_entry(UF_X uint8_t i)
 	key("enable"); bool_(p->enabled);
 	key("up"); bool_(p->up);
 	key("is_uplink"); bool_(uf_self.uplink == i + 1);
-	lit(",\"op_mode\":\"switch\",\"media\":\"GE\",\"autoneg\":true,\"flowctrl_rx\":false,\"flowctrl_tx\":false"
-	    ",\"port_poe\":false,\"poe_caps\":0,\"max_speed\":2500,\"speed_caps\":[10,100,1000,2500]"
-	    ",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0"
+	lit(",\"op_mode\":\"switch\",\"autoneg\":true,\"flowctrl_rx\":false,\"flowctrl_tx\":false");
+#if UF_PORT_SFP
+	if (i + 1 == UF_PORT_SFP)
+		lit(",\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":[1000,2500,10000]");
+	else
+#endif
+#if UF_PORT_DUMMY
+	if (i + 1 == UF_PORT_DUMMY)
+		lit(",\"media\":\"GE\",\"max_speed\":10000,\"speed_caps\":[100,1000,2500,5000,10000]");
+	else
+#endif
+		lit(",\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":[10,100,1000,2500]");
+#if UF_POE_PORTS
+	/* The PoE hardware runs by itself: PoE ports report no power drawn */
+	if (i < UF_POE_PORTS)
+		lit(",\"port_poe\":true,\"poe_caps\":7,\"poe_enable\":false,\"poe_good\":false,\"poe_mode\":\"auto\""
+		    ",\"poe_class\":\"Unknown\",\"poe_power\":\"0.00\",\"poe_voltage\":\"0.00\",\"poe_current\":\"0.00\"");
+	else
+#endif
+		lit(",\"port_poe\":false,\"poe_caps\":0");
+	lit(",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0"
 	    ",\"rx_bytes\":0,\"tx_bytes\":0,\"mac_table\":[]");
 	key("stp_state"); cstr(p->up ? "forwarding" : "disabled");
 	key("full_duplex"); bool_(p->up && p->full_duplex);
