@@ -1236,12 +1236,28 @@ static void handle_tick(void)
 }
 
 
+#ifdef UNIFI
+/* Ticks spent outside the sleep below, for the load the UniFi agent reports.
+ * Work that ends within the tick it started in counts as none. */
+__xdata uint16_t uf_busy_ticks;
+static __xdata uint16_t uf_busy_t0, uf_busy_now;
+#define TICKS16(v) do { v = (uint16_t)ticks; } while (v != (uint16_t)ticks)
+#endif
+
 void idle(void)
 {
+#ifdef UNIFI
+	TICKS16(uf_busy_now);
+	uf_busy_ticks += uf_busy_now - uf_busy_t0;
+	uf_busy_t0 = uf_busy_now;
+#endif
 	if (!(tick_pending || rx_irq || link_irq || cmd_available)) {
 		health_sleep_start();
 		PCON |= 1;
 		health_sleep_end();
+#ifdef UNIFI
+		TICKS16(uf_busy_t0);
+#endif
 	}
 	health_loop_start();
 	if (tick_pending) {

@@ -40,6 +40,10 @@ struct uf_tlldp {
 struct uf_tele {
 	struct uf_tport p[UF_NPORTS];
 	struct uf_tlldp lldp[UF_LLDP_MAX];
+	uint8_t cpu;		/* percent of the time the main loop was busy */
+	uint8_t mem;		/* percent of the external RAM the firmware uses */
+	uint16_t mem_total;	/* bytes */
+	uint16_t mem_used;
 #if UF_POE_PORTS
 	uint16_t poe_budget;	/* watts the power supply has for PoE, 0 = not reported */
 #endif

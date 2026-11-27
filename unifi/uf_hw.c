@@ -208,6 +208,49 @@ static uint32_t stat32(__xdata uint16_t reg)
 	return ((uint32_t)sfr_data[0] << 24) | ((uint32_t)sfr_data[1] << 16) | ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
 }
 
+/* Bytes of external RAM the linker gave to variables, from its area lengths */
+static uint16_t xseg_len(void) __naked
+{
+	__asm
+	.globl	l_XSEG
+	mov	dptr, #l_XSEG
+	ret
+	__endasm;
+}
+
+static uint16_t xiseg_len(void) __naked
+{
+	__asm
+	.globl	l_XISEG
+	mov	dptr, #l_XISEG
+	ret
+	__endasm;
+}
+
+#define XRAM_SIZE	49151	/* --xram-size of the link */
+
+/* Load since the last call, and the (fixed) memory use */
+static void tele_sys(void)
+{
+	static __xdata uint16_t last, win, busy, step;
+
+	uf_tele.mem_total = XRAM_SIZE;
+	uf_tele.mem_used = xseg_len() + xiseg_len();
+	for (uf_tele.mem = 0, win = uf_tele.mem_used; win >= XRAM_SIZE / 100; win -= XRAM_SIZE / 100)
+		uf_tele.mem++;
+
+	win = ticks16() - last;
+	if (win < 200)
+		return;
+	last += win;
+	busy = uf_busy_ticks;
+	uf_busy_ticks = 0;
+	for (step = 0; win >= 100; win -= 100)
+		step++;
+	for (uf_tele.cpu = 0; busy >= step && uf_tele.cpu < 100; busy -= step)
+		uf_tele.cpu++;
+}
+
 #if UF_POE_PORTS
 /* PoE state of UniFi port h_i + 1. PoE port n is front-panel port n, as UniFi
  * port n is. Kept apart from uh_telemetry and without a port pointer, which
@@ -309,6 +352,7 @@ void uh_telemetry(void) __banked
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
 	}
 	tele_lldp();
+	tele_sys();
 }
 
 /*

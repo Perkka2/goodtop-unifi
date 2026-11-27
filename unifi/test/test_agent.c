@@ -233,6 +233,8 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"cfgversion\":\"?\""));
 	CHECK(strstr(plain, "\"mac\":\"02:11:22:33:44:55\""));
 	CHECK(strstr(plain, "\"serial\":\"021122334455\""));
+	CHECK(strstr(plain, "\"mem_total\":49151,\"mem_used\":41709,"));
+	CHECK(strstr(plain, "\"system-stats\":{\"cpu\":37,\"mem\":85,"));
 	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ","));
 	CHECK(strstr(plain, "\"port_poe\":false"));
 #if UF_POE_PORTS

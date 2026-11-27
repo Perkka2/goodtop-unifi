@@ -9,6 +9,7 @@
 extern __xdata uint8_t uf_rx_port;
 /* Logical port the default gateway was last heard on, 0xff when unknown */
 extern __xdata uint8_t uf_gw_port;
+extern __xdata uint16_t uf_busy_ticks;	/* rtlplayground.c: ticks the main loop was not asleep */
 extern __xdata uint8_t uf_dhcp_ctrl[4];	/* dhcp.c: controller from DHCP option 43, zero when none */
 
 void uf_tcp_appcall(void) __banked;

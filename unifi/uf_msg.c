@@ -374,9 +374,12 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 	put(':'); u32(uf_self.inform_port); lit("/inform\"");
 	key("inform_ip"); ip(uf_self.inform_ip);
 	lit(",\"sys_stats\":{\"loadavg_1\":0.1,\"loadavg_5\":0.1,\"loadavg_15\":0.1,"
-	    "\"mem_total\":65536,\"mem_used\":32768,\"mem_buffer\":0");
+	    "\"mem_buffer\":0");
+	key("mem_total"); u32(uf_tele.mem_total);
+	key("mem_used"); u32(uf_tele.mem_used);
 	key("uptime"); u32(uf_self.uptime);
-	lit("},\"system-stats\":{\"cpu\":5,\"mem\":50");
+	lit("},\"system-stats\":{\"cpu\":"); u32(uf_tele.cpu);
+	key("mem"); u32(uf_tele.mem);
 	key("uptime"); u32(uf_self.uptime);
 	lit("},\"if_table\":[{\"name\":\"eth0\",\"mac\":\""); mac(uf_self.mac, 1); put('"');
 	key("ip"); ip(uf_self.ip);

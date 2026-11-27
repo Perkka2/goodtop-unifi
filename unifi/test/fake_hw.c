@@ -106,6 +106,10 @@ uint8_t uh_ip(uint8_t *ip)
 void uh_telemetry(void)
 {
 	memset(uf_tele.lldp, 0, sizeof(uf_tele.lldp));
+	uf_tele.cpu = 37;
+	uf_tele.mem = 85;
+	uf_tele.mem_total = 49151;
+	uf_tele.mem_used = 41709;
 	uf_tele.lldp[0].port = 1;
 	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);
 	strcpy(uf_tele.lldp[0].id, "Port 7");
