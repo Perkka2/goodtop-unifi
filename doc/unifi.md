@@ -59,14 +59,14 @@ The 5-port build does not change.
 - The agent reads the PoE state of each port from the driver for each inform message.
 - The agent reports `poe_mode`, `poe_enable`, `poe_good`, `poe_class`, `poe_power`, `poe_voltage`
   and `poe_current`.
-- The setting `switch.port.<P>.poe=off` sets PoE to off on that port. All other values set PoE
-  to on.
+- The setting `switch.port.<P>.poe=shutdown` sets PoE to off on that port. UniFi Network
+  10.6.109 sends this value for "Off". All other values set PoE to on.
 - The agent sends a change to the PoE controller only when the setting changes.
 
 Without a PoE driver, the ports report PoE as off and no power.
 
-The setting name is not confirmed with a controller. If a PoE setting has no effect, run
-`unifi status`. The line "Unhandled keys" shows the settings that the agent did not use.
+If a setting has no effect, run `unifi status`. The line "Unhandled keys" shows the port settings
+that the agent did not use.
 
 ## Use
 

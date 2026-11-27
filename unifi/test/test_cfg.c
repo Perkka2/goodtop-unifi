@@ -164,9 +164,10 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_sys.n_unknown, 2);
 	CHECK_STR(uf_sys.unknown[0], "switch.port.2.isolation");
 #if UF_POE_PORTS
-	/* PoE off on port 2, a powering mode on port 3, nothing said about the rest */
-	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.poe=off\nswitch.port.3.poe=auto\n"), 0);
-	CHECK_EQ(uf_plan.poe_off, 0x02);
+	/* PoE off on port 2 as the controller sends it, a powering mode on port 3,
+	 * "off" on port 4, nothing said about the rest */
+	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.poe=shutdown\nswitch.port.3.poe=auto\nswitch.port.4.poe=off\n"), 0);
+	CHECK_EQ(uf_plan.poe_off, 0x0a);
 	CHECK_EQ(uf_sys.n_unknown, 0);
 #else
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.port.2.poe=off\n"), 0);

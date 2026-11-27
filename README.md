@@ -269,7 +269,6 @@ Disconnect the mains power before you attach the clip.
 
 - The internal RAM of the processor is almost full. Not all new functions can be added.
 - The firmware has no PoE page in the web interface.
-- The PoE setting name `switch.port.<n>.poe` is not confirmed with this controller.
 - A firmware update from UniFi installs nothing. The switch reports that the update is complete.
 - Other controller versions are not tested.
 
