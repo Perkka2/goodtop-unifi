@@ -43,7 +43,8 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters and client lists | Not available |
-| PoE page in the web interface of the switch | Not tested |
+| PoE page in the web interface of the switch | Tested |
+| PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
 | Management VLAN other than 1 | Not available |
 
