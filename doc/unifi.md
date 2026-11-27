@@ -4,14 +4,18 @@ An optional agent lets a UniFi Network controller adopt and manage an RTLPlaygro
 UniFi switch. It runs on the switch's 8051; no extra hardware or host is involved. The UniFi
 identity is a build option and separate from the hardware `MACHINE`.
 
-Tested on a Horaco HC-SWTGW215AS (`MACHINE=SWTG024AS_A_2_0_1_5C_1SFP`) as USWED35
-(USW-Flex-2.5G-5) with a UCG Ultra running UniFi Network 10.6.109. Other switches and controller
-versions are untested.
+Tested on a Horaco HC-SWTGW215AS (`MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP`) as USWED35
+(USW-Flex-2.5G-5) with a UCG Ultra running UniFi Network 10.6.109.
+
+Also tested on a GoodTop GT-AFGW-SWTG218ANS (`MACHINE=GOODTOP_GT_AFGW_SWTG218ANS`) as USWED37
+(USW-Flex-2.5G-8-PoE) with a self-hosted UniFi Network 10.6.109. See [Port shapes](#port-shapes).
+
+Other switches and controller versions are not tested.
 
 ## Build
 
 ```
-make MACHINE=SWTG024AS_A_2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
 ```
 
 | Option | Meaning |
@@ -23,8 +27,46 @@ make MACHINE=SWTG024AS_A_2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.9
 
 The agent lives in code BANK5 (flash 0x34000-0x3FFFF). Without `UNIFI_MODEL` the build is unchanged.
 
-UniFi ports 1-5 are the front-panel ports 1-5 (`machine.phys_to_log_port`). Other ports, the SFP+
+In the default shape, UniFi ports 1-5 are the front-panel ports 1-5 (`machine.phys_to_log_port`). Other ports, the SFP+
 in particular, are not reported and keep their VLAN membership when the controller changes VLANs.
+
+## Port shapes
+
+The UniFi model code selects the port shape. The shape is set in `unifi/uf_port.h`.
+
+| `UNIFI_MODEL` | UniFi model | Ports reported | Necessary board |
+|---|---|---|---|
+| `USWED35` (default) | USW-Flex-2.5G-5 | 5 copper ports | 5 or more copper ports |
+| `USWED36` | USW-Flex-2.5G-8 | 10 | 8 copper ports and 1 SFP+ port |
+| `USWED37` | USW-Flex-2.5G-8-PoE | 10, ports 1 to 8 with PoE | 8 copper ports and 1 SFP+ port |
+
+In the 10-port shapes:
+
+- UniFi ports 1 to 8 are the front-panel ports 1 to 8.
+- UniFi port 9 has no hardware. It always reports no link. The agent accepts its settings and
+  does not apply them.
+- UniFi port 10 is the SFP+ port. The agent applies its VLANs and its name. The agent reports its
+  link state, speed and counters. The SFP+ port has no copper PHY, thus the disable setting has no
+  effect.
+
+The port masks, the stored record and the transmit buffer become larger with the port count.
+The 5-port build does not change.
+
+## PoE
+
+`USWED37` reports ports 1 to 8 as PoE ports. The board must have a PoE driver (`poe/`).
+
+- The agent reads the PoE state of each port from the driver for each inform message.
+- The agent reports `poe_mode`, `poe_enable`, `poe_good`, `poe_class`, `poe_power`, `poe_voltage`
+  and `poe_current`.
+- The setting `switch.port.<P>.poe=off` sets PoE to off on that port. All other values set PoE
+  to on.
+- The agent sends a change to the PoE controller only when the setting changes.
+
+Without a PoE driver, the ports report PoE as off and no power.
+
+The setting name is not confirmed with a controller. If a PoE setting has no effect, run
+`unifi status`. The line "Unhandled keys" shows the settings that the agent did not use.
 
 ## Use
 
@@ -38,7 +80,7 @@ unifi controller 192.168.1.10 [8080]   use this controller instead of the gatewa
 unifi controller auto                  back to the gateway
 unifi uplink 1                         always protect UniFi port 1 (default: the port the controller is reached through)
 unifi off | on                         stop / resume informing; "unifi off" in the configuration keeps it off
-unifi forget                           drop the adoption and reset the five ports
+unifi forget                           drop the adoption and reset the reported ports
 unifi discovery on|off                 UDP discovery broadcasts (default off, see below)
 ```
 
@@ -59,8 +101,9 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   partially.
 - The applied configuration and its cfgversion are stored in flash and applied at boot, as a
   UniFi device does; the controller does not re-provision a rebooted device.
-- Forget/remove from the controller resets the five ports to VLAN 1 untagged.
+- Forget/remove from the controller resets the reported ports to VLAN 1 untagged.
 - Telemetry: link, speed and packet/error counters per port.
+- With `USWED37` and a PoE driver: PoE state, class, voltage, current and power per port.
 
 ## Firmware upgrades
 
@@ -82,7 +125,10 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 ## Limitations
 
 - UDP discovery is off by default: with it, the controller tries SSH adoption, which fails.
-- Byte counters, LLDP, client/FDB tables and PoE are not reported. 10/100 links report full duplex.
+- Byte counters, LLDP and client/FDB tables are not reported. 10/100 links report full duplex.
+- PoE is reported only with `USWED37` on a board with a PoE driver.
+- Internal RAM is almost full. New code must keep its temporary values in XDATA, and must not
+  use the 32-bit division helpers.
 - GCM takes 1.6-1.9 s per message on the 8051 (bit-serial GHASH); the management plane waits,
   forwarding does not.
 - Responses larger than 8 KiB are rejected (largest seen: about 2.6 KiB).

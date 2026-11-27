@@ -119,7 +119,7 @@ You need a computer with a wired Ethernet port and the files from the
 [latest release](../../releases/latest):
 
 - `...-oem-upgrade.bin` for a switch still on its stock firmware
-- `...-SWTG024AS_A_2_0_1_5C_1SFP.bin` for a switch already running this firmware or RTLPlayground
+- `...-SWTG024AS_A_V2_0_1_5C_1SFP.bin` for a switch already running this firmware or RTLPlayground
 - `SHA256SUMS` to check the downloads
 
 ### 1. Install the firmware (switch with stock firmware)
@@ -215,7 +215,7 @@ expects the old adoption: remove the device in UniFi and adopt it again.
 
 | Task | How |
 |---|---|
-| Update the firmware | **Firmware** page of the switch's web interface: upload the new `...-SWTG024AS_A_2_0_1_5C_1SFP.bin`. Adoption and settings are kept. |
+| Update the firmware | **Firmware** page of the switch's web interface: upload the new `...-SWTG024AS_A_V2_0_1_5C_1SFP.bin`. Adoption and settings are kept. |
 | Stop UniFi management | Add `unifi off` to the startup configuration and reboot. The ports keep their last settings. |
 | Return to a plain switch | Remove the device in UniFi (this resets all ports to the Default network), then add `unifi off`. |
 | See what the switch is doing | See "Reading the switch's log" below. |
@@ -272,7 +272,7 @@ See [RTLPlayground.md](RTLPlayground.md) for the toolchain (Debian or Docker); t
 the patched SDCC it needs. Then:
 
 ```
-make MACHINE=SWTG024AS_A_2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
 make -C installer        # OEM upgrade image
 make -C unifi/test       # host unit tests
 unifi/release/build.sh   # both images and SHA256SUMS in release/

@@ -1,0 +1,300 @@
+# goodtop-unifi
+
+<p align="center">
+  <img src="doc/images/goodtop/gt-afgw-swtg218ans.png" alt="GoodTop GT-AFGW-SWTG218ANS" width="480"><br>
+  <sub>GoodTop GT-AFGW-SWTG218ANS (image: GoodTop)</sub>
+</p>
+
+This firmware makes a GoodTop GT-AFGW-SWTG218ANS switch operate as a UniFi switch.
+A UniFi Network controller can adopt the switch and control its ports, VLANs and PoE.
+
+The controller shows the switch as a **USW-Flex-2.5G-8-PoE** (Switch Flex 2.5G 8 PoE).
+
+This project is a fork of [HoraFlex](https://github.com/msaifuddin/HoraFlex).
+HoraFlex does the same task for the Horaco HC-SWTGW215AS switch.
+The HoraFlex instructions are in [HoraFlex.md](HoraFlex.md).
+The base firmware is [RTLPlayground](https://github.com/RTLPlayground/firmware).
+
+> This project has no relation to Ubiquiti or GoodTop. UniFi is a trademark of Ubiquiti Inc.
+> The UniFi device protocol has no public documentation.
+> This firmware follows the behaviour of the controller as seen in tests.
+
+> **WARNING:** A firmware replacement can make the switch unserviceable.
+> Make a backup of the flash memory before you install this firmware.
+> You cannot go back to the stock firmware without this backup.
+
+## Status
+
+The tests used one GT-AFGW-SWTG218ANS with stock firmware V200.1.10.
+The controller was a self-hosted UniFi Network 10.6.109.
+
+The tests below used the firmware on the `main` branch.
+The firmware on the `upstream-rebase` branch uses a newer RTLPlayground base.
+That firmware compiles, but it has not operated on a switch.
+
+| Function | Status |
+|---|---|
+| Installation from the stock firmware | Tested |
+| Adoption, and the switch stays online | Tested |
+| Port names from the controller | Tested |
+| Link state, speed and packet counters for each port | Tested |
+| PoE power on ports 1 to 8 | Tested |
+| PoE status, voltage, current and power in UniFi | Tested |
+| PoE on and off from UniFi | Not tested |
+| VLANs from the controller | Not tested on this switch |
+| Port enable and disable from the controller | Not tested on this switch |
+| SFP+ port with a module | Not tested |
+| Byte counters, client lists and LLDP topology | Not available |
+| PoE page in the web interface of the switch | Not available |
+| Management VLAN other than 1 | Not available |
+
+## The hardware
+
+| Item | Data |
+|---|---|
+| Model | GoodTop GT-AFGW-SWTG218ANS |
+| PCB | PCB-AFGW-SWTG218ANS V2.0.2 (silkscreen `_23308`) |
+| Switch chip | Realtek RTL8373 |
+| Ports | 8 x 2.5GbE RJ45 with PoE, 1 x 10G SFP+ |
+| PoE controller | Realtek RTL8238C (U10) |
+| Flash memory | Winbond W25Q16JV, 2 MB, SOIC-8 (U4) |
+| Power supply | Internal, 53.5 V, 150 W |
+| Serial port | 4-pin header: 3.3 V, GND, RXD, TXD |
+
+Other brands sell switches with the same PCB. One example is the RealHD PSW8-25MG.
+Some switches with almost the same model name have a different PCB.
+Examine the PCB marking before you install this firmware.
+
+## What UniFi shows
+
+The UniFi model has 10 ports. This switch has 9 ports.
+
+| UniFi port | Switch port |
+|---|---|
+| 1 to 8 | RJ45 ports 1 to 8 |
+| 9 | No hardware. This port always shows as disconnected. |
+| 10 | SFP+ port |
+
+The switch accepts settings for port 9. These settings have no effect.
+
+The SFP+ port has no copper PHY. The "disable port" setting has no effect on the SFP+ port.
+
+## PoE
+
+The PoE controller has no firmware of its own.
+The stock firmware sends a firmware image to the PoE controller at each start.
+This firmware does the same. Without the image, the PoE ports supply no power.
+
+The image is the property of the manufacturer. This repository does not contain the image.
+The build takes the image from your backup of the flash memory.
+Thus you must make the backup before you build the firmware.
+
+After a start, PoE is on for all eight ports.
+The controller can set PoE to off for each port.
+
+## Tools and parts
+
+- A computer with Docker and a wired Ethernet port.
+- An SPI programmer for 3.3 V flash memories. The tests used an XGecu TL866II Plus.
+- A SOIC-8 test clip with an adapter for the programmer.
+- The `minipro` software for the programmer.
+
+## Procedure
+
+### 1. Make a backup of the flash memory
+
+1. Disconnect the switch from the mains power.
+2. Remove the cover of the switch.
+3. Find the flash memory U4. It is between the two heat sinks.
+4. Attach the clip to U4. Pin 1 of U4 is the corner near resistor R60.
+5. Read the flash memory two times:
+
+   ```
+   minipro -p "W25Q16JV@SOIC8" -r stock-1.bin
+   minipro -p "W25Q16JV@SOIC8" -r stock-2.bin
+   cmp stock-1.bin stock-2.bin && shasum -a 256 stock-1.bin
+   ```
+
+6. Make sure that `cmp` shows no difference.
+7. Make sure that the file size is 2 097 152 bytes.
+8. Keep `stock-1.bin` in a safe location. Do not publish the file.
+
+The file contains the MAC address and the password of the switch.
+
+If the programmer shows "Overcurrent protection", examine the position of the clip.
+Then try again.
+
+### 2. Build the firmware
+
+1. Copy the backup into the repository:
+
+   ```
+   cp stock-1.bin stock_fw/GOODTOP_GT_AFGW_SWTG218ANS.bin
+   ```
+
+2. Build the Docker image:
+
+   ```
+   docker build -t rtlplayground-dev .
+   ```
+
+3. Build the first firmware. This firmware has no UniFi agent and no PoE:
+
+   ```
+   docker run --rm -v "$PWD":/workspace rtlplayground-dev \
+     make MACHINE=GOODTOP_GT_AFGW_SWTG218ANS CONFIG=unifi/release/gt-afgw-swtg218ans.txt \
+     FLASH_DUMP=1 NO_POE=1
+   docker run --rm -v "$PWD":/workspace rtlplayground-dev make -C installer
+   cp installer/output/rtlplayground_oem_upgrade.bin step1-oem-upgrade.bin
+   ```
+
+4. Remove the build output:
+
+   ```
+   docker run --rm -v "$PWD":/workspace rtlplayground-dev make clean
+   ```
+
+5. Build the UniFi firmware:
+
+   ```
+   docker run --rm -v "$PWD":/workspace rtlplayground-dev \
+     make MACHINE=GOODTOP_GT_AFGW_SWTG218ANS CONFIG=unifi/release/gt-afgw-swtg218ans.txt \
+     UNIFI_MODEL=USWED37 UNIFI_VERSION=2.1.8.971
+   cp output/rtlplayground.bin step2-unifi.bin
+   ```
+
+The first build compiles the SDCC compiler. This takes some minutes.
+
+The build stops if the backup file is not in `stock_fw/`.
+
+### 3. Install the first firmware
+
+**CAUTION:** Devices that get power from the switch lose power during this procedure.
+
+1. Connect the computer to an RJ45 port of the switch.
+2. Open the web interface of the stock firmware. The default login is `admin` / `admin`.
+3. Open **Firmware Upgrade**.
+4. Click **Upgrade**. Then click **Confirm**. The switch starts again in loader mode.
+5. Load the web page again. The page shows an upload form.
+6. Select `step1-oem-upgrade.bin` and start the upload.
+7. Wait 5 minutes. Do not remove the power.
+8. Find the new address of the switch in the DHCP list of your router.
+   The MAC address of the switch does not change.
+9. Open the address in a browser. The password is `1234`.
+
+Use only the `-oem-upgrade` file with the stock firmware.
+
+If there is no DHCP server, the switch uses the address `192.168.10.247`.
+
+Make sure that the ports have a link and that data flows.
+PoE is off while this first firmware operates.
+
+### 4. Install the UniFi firmware
+
+1. Open the **Firmware update** page of the web interface.
+2. Select `step2-unifi.bin` and start the upload.
+3. Wait until the switch starts again.
+4. Make sure that the PoE devices get power.
+
+The web interface can show a warning that the image is for a different switch.
+This occurs when the hardware name in the image is different from the name in the switch.
+Continue only if you built the image for this switch.
+
+### 5. Adopt the switch
+
+1. Open **System > Startup configuration** in the web interface.
+2. Add these lines:
+
+   ```
+   passwd <your new password>
+   unifi controller <address of the controller> 8080
+   ```
+
+3. Save the configuration. Then start the switch again.
+4. Open UniFi Network. The switch shows in **Devices**.
+5. Click **Adopt**.
+
+The second line is not necessary if the controller is the gateway of the network.
+
+## Settings
+
+Add these lines in **System > Startup configuration**. Save, then start the switch again.
+
+| Line | Function |
+|---|---|
+| `unifi controller 192.168.1.10` | Sets the address of the controller. |
+| `unifi off` | Stops the UniFi agent. The switch operates as a standard switch. |
+| `unifi uplink 3` | Sets port 3 as the protected uplink port. |
+| `passwd ...` | Sets the password of the web interface. |
+| `ip 192.168.1.240` | Sets a fixed address. Remove the `ip dhcp` line. Add `gw` and `netmask`. |
+
+The switch finds the uplink port automatically.
+The switch refuses a setting from the controller that disables the uplink port.
+The switch also refuses a setting that removes the default network from the uplink port.
+
+## Commands
+
+Enter these commands in **System > Console** of the web interface.
+
+| Command | Function |
+|---|---|
+| `unifi status` | Shows the state of the UniFi agent and the last errors. |
+| `poe show` | Shows the PoE state, voltage and current of each port. |
+| `poe port <1-8> <on\|off>` | Sets PoE on or off for one port. |
+| `poe global <on\|off>` | Sets PoE on or off for all ports. |
+| `poe load` | Sends the firmware image to the PoE controller again. |
+
+The controller does not see a PoE change that you make with these commands.
+
+## Recovery
+
+| Condition | Action |
+|---|---|
+| The UniFi agent has a fault, and the web interface operates. | Install an earlier image from the **Firmware update** page. |
+| The switch does not start, or the web interface does not operate. | Write an image to the flash memory with the programmer. |
+| You want the stock firmware. | Write `stock-1.bin` to the flash memory with the programmer. |
+| The adoption is incorrect. | Hold the reset button for more than 10 seconds. Then adopt the switch again. |
+
+The reset button is not tested on this switch.
+
+To write the backup to the flash memory:
+
+```
+minipro -p "W25Q16JV@SOIC8" -w stock-1.bin
+```
+
+Disconnect the mains power before you attach the clip.
+
+## Limits
+
+- The internal RAM of the processor is almost full. Not all new functions can be added.
+- The firmware has no PoE page in the web interface.
+- The PoE setting name `switch.port.<n>.poe` is not confirmed with this controller.
+- A firmware update from UniFi installs nothing. The switch reports that the update is complete.
+- Other controller versions are not tested.
+
+More data about the UniFi agent is in [doc/unifi.md](doc/unifi.md).
+
+## Tests
+
+```
+make -C unifi/test
+```
+
+The tests operate on the computer. They do not use the switch.
+They examine three port layouts: 5 ports, 10 ports, and 10 ports with PoE.
+
+## Credits
+
+- [HoraFlex](https://github.com/msaifuddin/HoraFlex) (MIT) by msaifuddin: the UniFi device agent.
+- [RTLPlayground](https://github.com/RTLPlayground/firmware) (MIT) by its contributors: the base
+  firmware and the support for this PCB.
+- RTLPlayground pull request 712 by HL Yi (hlyi): the PoE infrastructure and the tool that takes
+  the PoE image from the stock firmware.
+- RTLPlayground commit 966db0d by themmm: the RTL8238C PoE driver.
+- [unifi-stubd](https://github.com/konstruktor1/unifi-stubd) (AGPL-3.0): the protocol reference
+  of HoraFlex. The firmware contains no unifi-stubd code.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [LICENSE.RTLPlayground](LICENSE.RTLPlayground).
