@@ -2479,8 +2479,14 @@ void health_show(void) __banked
 	print_byte(i);
 	write_char('\n');
 
-	/* The TCP connection slots, each line tagged with its slot number */
+	/* The TCP connection slots, each line tagged with its slot number. With one
+	 * slot the loop condition is constant, which SDCC reports (warning 110). */
+#if UIP_CONNS > 1
 	for (i = 0; i < UIP_CONNS; i++) {
+#else
+	i = 0;
+	{
+#endif
 		print_string("tcp");
 		write_char('0' + i);
 		print_string(" st ");
