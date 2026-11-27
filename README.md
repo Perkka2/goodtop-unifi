@@ -43,7 +43,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Port enable and disable from the controller | Not tested on this switch |
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
-| Byte counters for each port (traffic in UniFi) | Not tested |
+| Byte counters for each port (traffic in UniFi) | Tested |
 | Processor load and memory use in UniFi | Not tested |
 | Client lists for each port | Not available |
 | PoE page in the web interface of the switch | Tested |
