@@ -39,7 +39,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | PoE status, voltage, current and power in UniFi | Tested |
 | PoE on and off from UniFi | Tested |
 | Automatic detection of the uplink port | Tested |
-| VLANs from the controller | Not tested on this switch |
+| VLANs from the controller | Tested |
 | Port enable and disable from the controller | Not tested on this switch |
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
