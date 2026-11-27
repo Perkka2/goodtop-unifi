@@ -316,7 +316,9 @@ static void port_entry(UF_X uint8_t i)
 #endif
 		lit(",\"port_poe\":false,\"poe_caps\":0");
 	lit(",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0"
-	    ",\"rx_bytes\":0,\"tx_bytes\":0,\"mac_table\":[]");
+	    ",\"mac_table\":[]");
+	key("rx_bytes"); u64(p->rx_bytes);
+	key("tx_bytes"); u64(p->tx_bytes);
 	key("stp_state"); cstr(p->up ? "forwarding" : "disabled");
 	key("full_duplex"); bool_(p->up && p->full_duplex);
 	key("speed"); u32(p->up ? p->speed : 0);

@@ -125,6 +125,9 @@ void uh_telemetry(void)
 		p->speed = i == 0 ? 2500 : 1000;
 		p->full_duplex = 1;
 		p->rx_pkts[7] = (uint8_t)(10 + i);
+		p->rx_bytes[6] = 0x01;	/* 256 + i */
+		p->rx_bytes[7] = (uint8_t)i;
+		p->tx_bytes[7] = (uint8_t)(100 + i);
 		p->tx_pkts[0] = (i == 2) ? 0x01 : 0;	/* > 2^56, exercises 64-bit decimal */
 		p->rx_err = (uint32_t)i;
 		p->macs = (uint16_t)i;

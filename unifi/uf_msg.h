@@ -14,6 +14,8 @@ struct uf_tport {
 	uint8_t full_duplex;
 	uint8_t rx_pkts[8];	/* big endian 64-bit */
 	uint8_t tx_pkts[8];
+	uint8_t rx_bytes[8];
+	uint8_t tx_bytes[8];
 	uint32_t rx_err;
 	uint32_t tx_err;
 	uint16_t macs;

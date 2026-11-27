@@ -235,6 +235,7 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"serial\":\"021122334455\""));
 	CHECK(strstr(plain, "\"mem_total\":49151,\"mem_used\":41709,"));
 	CHECK(strstr(plain, "\"system-stats\":{\"cpu\":37,\"mem\":85,"));
+	CHECK(strstr(plain, "\"rx_bytes\":256,\"tx_bytes\":100,"));
 	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ","));
 	CHECK(strstr(plain, "\"port_poe\":false"));
 #if UF_POE_PORTS

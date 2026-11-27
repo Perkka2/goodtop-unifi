@@ -194,6 +194,12 @@ static uint8_t link_speed_code(void)
 	return (h_l & 1) ? h_b >> 4 : h_b & 0xf;
 }
 
+/* MIB counters 0 and 1 of the RTL837x are ifInOctets and ifOutOctets, 64 bit
+ * like the packet counters. Found by reading the counters of a GT-AFGW-SWTG218ANS:
+ * 2-4 and 5-7 are the unicast, multicast and broadcast packets in and out. */
+#define STAT_RX_OCTETS	0
+#define STAT_TX_OCTETS	1
+
 static void stat_be64(__xdata uint8_t * __xdata dst)
 {
 	reg_read_m(RTL837X_STAT_V_HIGH);
@@ -327,6 +333,8 @@ void uh_telemetry(void) __banked
 			t->full_duplex = 0;
 			memset(t->tx_pkts, 0, 8);
 			memset(t->rx_pkts, 0, 8);
+			memset(t->tx_bytes, 0, 8);
+			memset(t->rx_bytes, 0, 8);
 			t->tx_err = t->rx_err = 0;
 			continue;
 		}
@@ -347,6 +355,10 @@ void uh_telemetry(void) __banked
 		stat_be64(t->tx_pkts);
 		STAT_GET(STAT_COUNTER_RX_PKTS, h_l);
 		stat_be64(t->rx_pkts);
+		STAT_GET(STAT_RX_OCTETS, h_l);
+		stat_be64(t->rx_bytes);
+		STAT_GET(STAT_TX_OCTETS, h_l);
+		stat_be64(t->tx_bytes);
 		STAT_GET(STAT_COUNTER_ERR_PKTS, h_l);
 		t->tx_err = stat32(RTL837X_STAT_V_LOW);
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
