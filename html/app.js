@@ -2375,7 +2375,7 @@ var CONF_CMDS = [
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^unifi\s+controller\s+(\d{1,3}\.){3}\d{1,3}(\s+\d{1,5})?$/,
-    /^unifi\s+uplink\s+([1-5]|auto)$/,
+    /^unifi\s+uplink\s+(\d{1,2}|auto)$/,
     /^unifi\s+(on|off)$/,
     /^unifi\s+discovery\s+(on|off)$/,
     /^syslog\s+(on|off)$/,
