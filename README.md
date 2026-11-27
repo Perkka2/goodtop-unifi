@@ -44,7 +44,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters for each port (traffic in UniFi) | Tested |
-| Processor load and memory use in UniFi | Not tested |
+| Processor load and memory use in UniFi | Tested |
 | Client lists for each port | Not available |
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
