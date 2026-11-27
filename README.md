@@ -37,7 +37,8 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Link state, speed and packet counters for each port | Tested |
 | PoE power on ports 1 to 8 | Tested |
 | PoE status, voltage, current and power in UniFi | Tested |
-| PoE on and off from UniFi | Not tested with the corrected setting value |
+| PoE on and off from UniFi | Tested |
+| Automatic detection of the uplink port | Tested |
 | VLANs from the controller | Not tested on this switch |
 | Port enable and disable from the controller | Not tested on this switch |
 | SFP+ port with a module | Not tested |
