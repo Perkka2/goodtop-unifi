@@ -16,9 +16,9 @@
 /* The inform JSON takes about 0.6 KiB per reported port */
 #ifndef UF_TX_SIZE
 #if UF_NPORTS <= 5
-#define UF_TX_SIZE	5120
+#define UF_TX_SIZE	6144
 #else
-#define UF_TX_SIZE	8704
+#define UF_TX_SIZE	9728
 #endif
 #endif
 

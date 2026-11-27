@@ -159,6 +159,12 @@ static void inform_worst_case(void)
 	uf_self.version[UF_FWVER_LEN - 1] = 0;
 	uf_self.uplink = 1;
 	memset(&uf_tele, 0xff, sizeof(uf_tele));
+	for (int i = 0; i < UF_LLDP_MAX; i++) {
+		uf_tele.lldp[i].port = UF_NPORTS;
+		uf_tele.lldp[i].id_is_mac = 0;
+		memset(uf_tele.lldp[i].id, '"', UF_LLDP_ID_LEN - 1);
+		uf_tele.lldp[i].id[UF_LLDP_ID_LEN - 1] = 0;
+	}
 	memset(&uf_live, 0, sizeof(uf_live));
 	uf_live.has_name = UF_PALL;
 	for (int i = 0; i < UF_NPORTS; i++) {
@@ -246,6 +252,10 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"port_idx\":" NPORTS_STR ","));
 	CHECK(!strstr(plain, "\"port_idx\":" NPORTS_NEXT_STR ","));
 	CHECK(strstr(plain, "\"tx_packets\":72057594037927936"));	/* 2^56 */
+	/* two LLDP neighbours: a text port ID on port 1, a MAC address one on port 3 */
+	CHECK(strstr(plain, "\"lldp_table\":[{\"chassis_id\":\"02:aa:bb:cc:dd:ee\",\"chassis_id_subtype\":\"mac\""
+			    ",\"is_wired\":true,\"local_port_idx\":1,\"local_port_name\":\"Port 1\",\"port_id\":\"Port 7\"},"));
+	CHECK(strstr(plain, "\"local_port_idx\":3,\"local_port_name\":\"Port 3\",\"port_id\":\"02:01:02:03:04:06\"}]}"));
 	{
 		FILE *f = fopen("inform_sample.json", "w");
 		if (f) {

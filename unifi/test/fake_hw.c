@@ -104,6 +104,14 @@ uint8_t uh_ip(uint8_t *ip)
 
 void uh_telemetry(void)
 {
+	memset(uf_tele.lldp, 0, sizeof(uf_tele.lldp));
+	uf_tele.lldp[0].port = 1;
+	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);
+	strcpy(uf_tele.lldp[0].id, "Port 7");
+	uf_tele.lldp[2].port = 3;
+	memcpy(uf_tele.lldp[2].chassis, "\x02\x01\x02\x03\x04\x05", 6);
+	uf_tele.lldp[2].id_is_mac = 1;
+	memcpy(uf_tele.lldp[2].id, "\x02\x01\x02\x03\x04\x06", 6);
 	for (int i = 0; i < UF_NPORTS; i++) {
 		struct uf_tport *p = &uf_tele.p[i];
 		memset(p, 0, sizeof(*p));

@@ -125,6 +125,7 @@ static void ip(UF_X const uint8_t * UF_X a)
 	put('"');
 }
 
+static UF_X uint8_t w_first;
 static UF_X const uint8_t * UF_X w_mac;
 static UF_X uint8_t w_sep, w_i, w_b;
 
@@ -386,6 +387,25 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 			put(',');
 		port_entry(i);
 	}
-	lit("],\"lldp_table\":[]}");
+	lit("],\"lldp_table\":[");
+	w_first = 1;
+	for (i = 0; i < UF_LLDP_MAX; i++) {
+		if (!uf_tele.lldp[i].port)
+			continue;
+		if (!w_first)
+			put(',');
+		w_first = 0;
+		lit("{\"chassis_id\":\""); mac(uf_tele.lldp[i].chassis, 1);
+		lit("\",\"chassis_id_subtype\":\"mac\",\"is_wired\":true");
+		key("local_port_idx"); u32(uf_tele.lldp[i].port);
+		key("local_port_name"); lit("\"Port "); u32(uf_tele.lldp[i].port); put('"');
+		key("port_id"); put('"');
+		if (uf_tele.lldp[i].id_is_mac)
+			mac((UF_X const uint8_t *)uf_tele.lldp[i].id, 1);
+		else
+			xstr(uf_tele.lldp[i].id);
+		lit("\"}");
+	}
+	lit("]}");
 	return w_ok ? w_len : 0;
 }

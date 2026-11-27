@@ -26,8 +26,20 @@ struct uf_tport {
 #endif
 };
 
+/* LLDP neighbours reported to the controller, at most one per UniFi port */
+#define UF_LLDP_MAX	8
+#define UF_LLDP_ID_LEN	13	/* port ID text, NUL terminated */
+
+struct uf_tlldp {
+	uint8_t port;		/* UniFi port, 0 = unused entry */
+	uint8_t chassis[6];	/* chassis ID, a MAC address */
+	uint8_t id_is_mac;	/* port ID is the MAC address in id[0..6) */
+	char id[UF_LLDP_ID_LEN];
+};
+
 struct uf_tele {
 	struct uf_tport p[UF_NPORTS];
+	struct uf_tlldp lldp[UF_LLDP_MAX];
 };
 
 /* What the device says about itself */

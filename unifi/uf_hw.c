@@ -34,6 +34,11 @@
 #include "uf_store.h"
 #include "uf_http.h"
 #include "uf_glue.h"
+#include "rtl837x_lldp.h"
+
+#if LLDP_NB_PORT_ID_LENGTH + 1 < UF_LLDP_ID_LEN
+#error "UF_LLDP_ID_LEN is longer than the LLDP neighbour's port ID"
+#endif
 
 #pragma codeseg BANK5
 #pragma constseg BANK5
@@ -219,6 +224,35 @@ static void tele_poe(void)
 }
 #endif
 
+/* The first LLDP neighbour of each reported port, for the controller's topology */
+static void tele_lldp(void)
+{
+	__xdata uint8_t n, k;
+
+	memset(uf_tele.lldp, 0, sizeof(uf_tele.lldp));
+	k = 0;
+	for (n = 0; n < LLDP_NB_MAX && k < UF_LLDP_MAX; n++) {
+		if (!lldp_nb[n].ttl)
+			continue;
+		for (h_i = 1; h_i <= UF_NPORTS; h_i++)
+			if (log_port(h_i) == lldp_nb[n].port)
+				break;
+		if (h_i > UF_NPORTS)
+			continue;
+		for (h_b = 0; h_b < k; h_b++)
+			if (uf_tele.lldp[h_b].port == h_i)
+				break;
+		if (h_b < k)
+			continue;
+		uf_tele.lldp[k].port = h_i;
+		memcpy(uf_tele.lldp[k].chassis, lldp_nb[n].chassis, 6);
+		uf_tele.lldp[k].id_is_mac = lldp_nb[n].port_id_mac;
+		memcpy(uf_tele.lldp[k].id, lldp_nb[n].port_id, UF_LLDP_ID_LEN);
+		uf_tele.lldp[k].id[UF_LLDP_ID_LEN - 1] = 0;
+		k++;
+	}
+}
+
 void uh_telemetry(void) __banked
 {
 	__xdata struct uf_tport * __xdata t;
@@ -261,6 +295,7 @@ void uh_telemetry(void) __banked
 		t->tx_err = stat32(RTL837X_STAT_V_LOW);
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
 	}
+	tele_lldp();
 }
 
 uint8_t uh_uplink(void) __banked

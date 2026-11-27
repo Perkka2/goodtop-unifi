@@ -125,7 +125,9 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 ## Limitations
 
 - UDP discovery is off by default: with it, the controller tries SSH adoption, which fails.
-- Byte counters, LLDP and client/FDB tables are not reported. 10/100 links report full duplex.
+- Byte counters and client/FDB tables are not reported. 10/100 links report full duplex.
+- LLDP neighbours are reported only when LLDP is on (`lldp on`). The agent reports one neighbour
+  for each port, and a maximum of 8 neighbours.
 - PoE is reported only with `USWED37` on a board with a PoE driver.
 - Internal RAM is almost full. New code must keep its temporary values in XDATA, and must not
   use the 32-bit division helpers.

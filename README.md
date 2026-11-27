@@ -44,7 +44,8 @@ That firmware compiles, but it has not operated on a switch.
 | VLANs from the controller | Not tested on this switch |
 | Port enable and disable from the controller | Not tested on this switch |
 | SFP+ port with a module | Not tested |
-| Byte counters, client lists and LLDP topology | Not available |
+| LLDP neighbours in UniFi (needs `lldp on`) | Not tested |
+| Byte counters and client lists | Not available |
 | PoE page in the web interface of the switch | Not available |
 | Management VLAN other than 1 | Not available |
 
@@ -226,6 +227,7 @@ Add these lines in **System > Startup configuration**. Save, then start the swit
 | `unifi off` | Stops the UniFi agent. The switch operates as a standard switch. |
 | `unifi uplink 3` | Sets port 3 as the protected uplink port. |
 | `passwd ...` | Sets the password of the web interface. |
+| `lldp on` | Starts LLDP. The switch then reports its LLDP neighbours to the controller. |
 | `ip 192.168.1.240` | Sets a fixed address. Remove the `ip dhcp` line. Add `gw` and `netmask`. |
 
 The switch finds the uplink port automatically.
