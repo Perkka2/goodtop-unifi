@@ -310,8 +310,8 @@ static int write_c(const char *path, const char *input, const struct image *img,
 		"/* Must share a bank with the driver that reads it: the 8051 address\n"
 		" * space selects the code bank at runtime, and the driver's banked calls\n"
 		" * leave PSBANK on this bank. */\n"
-		"#pragma codeseg BANK3\n"
-		"#pragma constseg BANK3\n\n"
+		"#pragma codeseg BANK4\n"
+		"#pragma constseg BANK4\n\n"
 		"__code const uint8_t poe_firmware[] = {\n",
 		input, img->chip, ctr->size, offset,
 		ctr->section[0], ctr->section[1], ctr->section[2], ctr->section[3],

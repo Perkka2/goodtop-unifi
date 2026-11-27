@@ -7,8 +7,8 @@
  * so this file only has to hand the image to the chip driver selected by
  * MACHINE_POE_CHIP.
  */
-#pragma codeseg BANK3
-#pragma constseg BANK3
+#pragma codeseg BANK4
+#pragma constseg BANK4
 
 #include <stdint.h>
 #include <stdbool.h>

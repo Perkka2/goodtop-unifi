@@ -31,8 +31,8 @@
  *
  * Selected by MACHINE_POE_CHIP == RTL8238C in the Makefile.
  */
-#pragma codeseg BANK3
-#pragma constseg BANK3
+#pragma codeseg BANK4
+#pragma constseg BANK4
 
 #include <8051.h>
 #include <stdint.h>

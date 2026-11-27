@@ -28,7 +28,7 @@ struct poe_cfg {
 };
 
 /* Firmware image generated from the stock firmware by tools/poe_extract and
- * linked into BANK3 together with the driver. */
+ * linked into BANK4 together with the driver. */
 extern __code const uint8_t poe_firmware[];
 extern __code const uint16_t poe_firmware_len;
 extern __code const struct poe_cfg poe_cfg;
