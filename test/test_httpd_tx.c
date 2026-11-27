@@ -697,7 +697,7 @@ static void scenario_urg_inline(void)
 	TCPH->wnd[0] = MSS_FULL >> 8; TCPH->wnd[1] = MSS_FULL & 0xff;
 	TCPH->urgp[0] = 0; TCPH->urgp[1] = 2;	/* urgent pointer one past the byte */
 	uip_buf[UIP_LLH_LEN + 40] = 'x';
-	uip_len = 41;
+	uip_len = UIP_LLH_LEN + 41;
 	uip_input();
 	CHECK(uip_conn_active(0),
 	      "URG segment: delivered inline, no out-of-bounds, connection survives");
