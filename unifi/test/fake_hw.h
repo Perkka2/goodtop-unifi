@@ -15,6 +15,7 @@ extern uint32_t fk_uptime;
 extern uint8_t fk_ip[4];
 extern int fk_ip_ready;
 extern uint8_t fk_uplink;
+extern uint8_t fk_uplink_report;	/* 0 = same as fk_uplink */
 extern uint8_t fk_apply_result;
 extern int fk_apply_count;
 extern struct uf_plan fk_applied;

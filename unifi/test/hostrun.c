@@ -68,6 +68,7 @@ void uh_telemetry(void)
 	}
 }
 uint8_t uh_uplink(void) { return 1; }
+uint8_t uh_uplink_report(void) { return 1; }
 uint8_t uh_apply(void)
 {
 	static int n;

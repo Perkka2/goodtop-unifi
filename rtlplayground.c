@@ -995,6 +995,9 @@ void handle_rx(void)
 			}
 		} else if (ETH_IN->ether_type == HTONS(0x0806)) { // ARP
 			if (!management_vlan || management_vlan == rx_packet_vlan) {
+#ifdef UNIFI
+				uf_rx_port = rx_headers[3] & 0xf;
+#endif
 				uip_arp_arpin();
 				if (uip_len) {
 					tcpip_output();
@@ -1004,6 +1007,10 @@ void handle_rx(void)
 			if (!management_vlan || management_vlan == rx_packet_vlan) {
 #ifdef UNIFI
 				uf_rx_port = rx_headers[3] & 0xf;
+				/* A packet from the default gateway shows the port it is behind */
+				if (!memcmp(&uip_buf[UIP_LLH_LEN + 12], (__xdata void *)uip_draddr, 4)
+				    && (uip_draddr[0] | uip_draddr[1]))
+					uf_gw_port = uf_rx_port;
 #endif
 				uip_arp_ipin();
 				uip_input();

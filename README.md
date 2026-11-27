@@ -40,11 +40,11 @@ That firmware compiles, but it has not operated on a switch.
 | Link state, speed and packet counters for each port | Tested |
 | PoE power on ports 1 to 8 | Tested |
 | PoE status, voltage, current and power in UniFi | Tested |
-| PoE on and off from UniFi | Not tested |
+| PoE on and off from UniFi | Not tested with the corrected setting value |
 | VLANs from the controller | Not tested on this switch |
 | Port enable and disable from the controller | Not tested on this switch |
 | SFP+ port with a module | Not tested |
-| LLDP neighbours in UniFi (needs `lldp on`) | Not tested |
+| LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters and client lists | Not available |
 | PoE page in the web interface of the switch | Not available |
 | Management VLAN other than 1 | Not available |
@@ -225,14 +225,20 @@ Add these lines in **System > Startup configuration**. Save, then start the swit
 |---|---|
 | `unifi controller 192.168.1.10` | Sets the address of the controller. |
 | `unifi off` | Stops the UniFi agent. The switch operates as a standard switch. |
-| `unifi uplink 3` | Sets port 3 as the protected uplink port. |
+| `unifi uplink 3` | Sets port 3 as the uplink port and as the protected port. |
 | `passwd ...` | Sets the password of the web interface. |
 | `lldp on` | Starts LLDP. The switch then reports its LLDP neighbours to the controller. |
 | `ip 192.168.1.240` | Sets a fixed address. Remove the `ip dhcp` line. Add `gw` and `netmask`. |
 
-The switch finds the uplink port automatically.
-The switch refuses a setting from the controller that disables the uplink port.
-The switch also refuses a setting that removes the default network from the uplink port.
+The switch finds two ports automatically:
+
+- The uplink port is the port that connects to the default gateway. UniFi uses it for the topology.
+- The protected port is the port that connects to the controller.
+
+These are the same port when the controller is the gateway.
+
+The switch refuses a setting from the controller that disables the protected port.
+The switch also refuses a setting that removes the default network from the protected port.
 
 ## Commands
 

@@ -62,6 +62,10 @@
 #include "uip_arp.h"
 
 #include "../rtl837x_common.h"
+#ifdef UNIFI
+extern __xdata uint8_t uf_rx_port;
+extern __xdata uint8_t uf_gw_port;
+#endif
 
 #pragma codeseg BANK1
 #pragma constseg BANK1
@@ -288,6 +292,12 @@ uip_arp_arpin(void) __banked
     return;
   }
   uip_len = 0;
+
+#ifdef UNIFI
+  /* An ARP packet from the default gateway shows the port it is behind */
+  if((uip_draddr[0] | uip_draddr[1]) && uip_ipaddr_cmpx(BUF->sipaddr, uip_draddr))
+    uf_gw_port = uf_rx_port;
+#endif
 
   switch(BUF->opcode) {
   case HTONS(ARP_REQUEST):

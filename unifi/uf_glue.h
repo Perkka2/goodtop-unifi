@@ -7,6 +7,8 @@
 #include <stdint.h>
 
 extern __xdata uint8_t uf_rx_port;
+/* Logical port the default gateway was last heard on, 0xff when unknown */
+extern __xdata uint8_t uf_gw_port;
 
 void uf_tcp_appcall(void) __banked;
 void uf_udp_appcall(void) __banked;

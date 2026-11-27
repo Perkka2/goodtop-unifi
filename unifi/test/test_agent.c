@@ -312,6 +312,9 @@ static void pending_and_adoption(void)
 
 static void tamper_and_policy(void)
 {
+	/* The reported uplink (toward the gateway) is port 3 here; the guard still
+	 * protects port 1, where the controller is */
+	fk_uplink_report = 3;
 	/* continues from an adopted GCM device */
 	int applied = fk_apply_count;
 	char bad[8192];
@@ -391,6 +394,7 @@ static void tamper_and_policy(void)
 	respond("{\"_type\":\"brand-new\"}", 2);
 	CHECK(log_has("unknown response type ignored: brand-new"));
 	CHECK(uf_self.adopted);
+	fk_uplink_report = 0;
 }
 
 static void oversize(void)

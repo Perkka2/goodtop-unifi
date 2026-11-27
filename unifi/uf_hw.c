@@ -60,6 +60,7 @@ extern __xdata uint8_t cmd_words_len;
 extern __xdata uint8_t cmd_words_b[];
 
 __xdata uint8_t uf_rx_port = 0xff;	/* ingress port of the frame being processed */
+__xdata uint8_t uf_gw_port = 0xff;	/* logical port the default gateway is behind */
 
 static __xdata struct uip_conn * __xdata uf_conn;
 static __xdata struct uip_udp_conn * __xdata uf_udp;
@@ -296,6 +297,21 @@ void uh_telemetry(void) __banked
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
 	}
 	tele_lldp();
+}
+
+/*
+ * The port reported as the uplink is the one toward the default gateway, which
+ * is what the controller's topology needs. It is not always the port the
+ * controller is reached through (uh_uplink, the port the guard protects): a
+ * controller that is not the gateway can be behind any port.
+ */
+uint8_t uh_uplink_report(void) __banked
+{
+	if (!uplink_forced && uf_gw_port != 0xff)
+		for (h_i = 1; h_i <= UF_NPORTS; h_i++)
+			if (log_port(h_i) == uf_gw_port)
+				return h_i;
+	return uh_uplink();
 }
 
 uint8_t uh_uplink(void) __banked
@@ -691,8 +707,10 @@ static void status(void)
 	else
 		write_char('?');
 	print_string("\n Uplink port: ");
+	itoa(uh_uplink_report());
+	print_string(uplink_forced ? " (set)" : (uf_gw_port != 0xff ? " (gateway)" : " (controller)"));
+	print_string("\n Guarded port: ");
 	itoa(uh_uplink());
-	print_string(uplink_forced ? " (set)" : " (auto)");
 	print_string("\n Informs/ok/fail: ");
 	itoa_short(uf_agent.n_inform); write_char('/');
 	itoa_short(uf_agent.n_ok); write_char('/');

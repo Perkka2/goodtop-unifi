@@ -26,6 +26,8 @@ uint8_t uh_ip(UF_X uint8_t * UF_X ip) UF_BANKED;
 void uh_telemetry(void) UF_BANKED;
 /* UniFi port (1..UF_NPORTS) the controller's packets arrive on, 0 when unknown */
 uint8_t uh_uplink(void) UF_BANKED;
+/* UniFi port toward the default gateway, reported as the uplink; uh_uplink() when unknown */
+uint8_t uh_uplink_report(void) UF_BANKED;
 /* Programs uf_plan into the switch. Returns 0 or a UF_AE_* error */
 uint8_t uh_apply(void) UF_BANKED;
 

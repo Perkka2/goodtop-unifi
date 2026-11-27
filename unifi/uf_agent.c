@@ -210,7 +210,7 @@ static void start_inform(void)
 	}
 	uf_self.uptime = a_now;
 	uf_self.time = uf_agent.time_base ? uf_agent.time_base + a_now : 0;
-	uf_self.uplink = uh_uplink();
+	uf_self.uplink = uh_uplink_report();
 	uf_memcpy(uf_self.inform_ip, uf_state.ctrl_ip, 4);
 	uf_self.inform_port = uf_state.ctrl_port;
 	uf_self.adopted = adopted();

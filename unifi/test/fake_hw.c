@@ -11,6 +11,7 @@ uint32_t fk_uptime;
 uint8_t fk_ip[4] = { 192, 0, 2, 20 };
 int fk_ip_ready = 1;
 uint8_t fk_uplink = 1;
+uint8_t fk_uplink_report;
 uint8_t fk_apply_result;
 int fk_apply_count;
 struct uf_plan fk_applied;
@@ -134,6 +135,7 @@ void uh_telemetry(void)
 }
 
 uint8_t uh_uplink(void) { return fk_uplink; }
+uint8_t uh_uplink_report(void) { return fk_uplink_report ? fk_uplink_report : fk_uplink; }
 
 uint8_t uh_apply(void)
 {
