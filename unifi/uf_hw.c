@@ -320,8 +320,8 @@ static void vlan_write(__xdata uf_pmask_t member, __xdata uf_pmask_t tagged)
 	__xdata uint16_t cu = copper_mask();
 
 	vlan_read();
-	h_keep_mem = h_mem & ~cu & ~((uint16_t)1 << CPU_PORT);
-	h_keep_tag = h_tag & ~cu & ~((uint16_t)1 << CPU_PORT);
+	h_keep_mem = h_mem & ~cu & ~((uint16_t)1 << CPU_LOGICAL_PORT);
+	h_keep_tag = h_tag & ~cu & ~((uint16_t)1 << CPU_LOGICAL_PORT);
 	vlan_settings.vlan = h_vid;
 	vlan_settings.members = h_keep_mem | to_logical(member);
 	vlan_settings.tagged = h_keep_tag | to_logical(tagged);
