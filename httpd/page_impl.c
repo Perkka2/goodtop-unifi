@@ -18,6 +18,7 @@
 #include "page_impl.h"
 #include "syslog.h"
 #include "dhcp.h"
+#include "poe/poe.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -1109,6 +1110,37 @@ void send_cmd_log(void)
 		p = (p + 1) & CMD_HISTORY_MASK;
 	}
 }
+
+
+#ifdef POE_PRESENT
+/* /poe.json: {"ports":[{"port","admin","on","class","v","ma"},..]}; port is
+ * 1-based, class 255 = none, v in volts. The `poe` command controls it, e.g.
+ * POST /cmd "poe port 3 off". */
+void send_poe(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{" JSONQUOTE("ports") ":[");
+	for (poe_port_num = 0; poe_port_num < MACHINE_NUM_RJ45; poe_port_num++) {
+		poe_get_port();
+		if (poe_port_num)
+			char_to_html(',');
+		str_code_to_html("{" JSONQUOTE("port") ":");
+		itoa_html(poe_port_num + 1);
+		str_code_to_html("," JSONQUOTE("admin") ":");
+		itoa_html(poe_st_admin);
+		str_code_to_html("," JSONQUOTE("on") ":");
+		itoa_html(poe_st_on);
+		str_code_to_html("," JSONQUOTE("class") ":");
+		itoa_html(poe_st_class);
+		str_code_to_html("," JSONQUOTE("v") ":");
+		itoa_html(poe_st_volt);
+		str_code_to_html("," JSONQUOTE("ma") ":");
+		itoa16_html(poe_st_ma);
+		char_to_html('}');
+	}
+	str_code_to_html("]}");
+}
+#endif
 
 
 void send_vlanlist(void)
