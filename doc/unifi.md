@@ -71,13 +71,14 @@ that the agent did not use.
 ## Use
 
 The agent starts by itself once the startup configuration has run. Until it is adopted it informs
-the network's gateway, which is the controller on UniFi gateways (UCG, UDM, UXG). Console and
+the address in DHCP option 43 of its lease (sub-option 1, four bytes; requested with the vendor
+class `ubnt`), or else the network's gateway, which is the controller on UniFi gateways (UCG, UDM, UXG). Console and
 startup-configuration commands:
 
 ```
 unifi                                  status (on the serial console and syslog)
 unifi controller 192.168.1.10 [8080]   use this controller instead of the gateway
-unifi controller auto                  back to the gateway
+unifi controller auto                  back to DHCP option 43 or the gateway
 unifi uplink 1                         always protect UniFi port 1 (default: the port the controller is reached through)
 unifi off | on                         stop / resume informing; "unifi off" in the configuration keeps it off
 unifi forget                           drop the adoption and reset the reported ports

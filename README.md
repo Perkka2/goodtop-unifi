@@ -43,7 +43,8 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters and client lists | Not available |
-| PoE page in the web interface of the switch | Not available |
+| PoE page in the web interface of the switch | Not tested |
+| Controller address from DHCP option 43 | Not tested |
 | Management VLAN other than 1 | Not available |
 
 ## The hardware
@@ -212,7 +213,10 @@ Continue only if you built the image for this switch.
 4. Open UniFi Network. The switch shows in **Devices**.
 5. Click **Adopt**.
 
-The second line is not necessary if the controller is the gateway of the network.
+The second line is not necessary in these two conditions:
+
+- The controller is the gateway of the network.
+- The DHCP server sends the address of the controller in option 43.
 
 ## Settings
 
@@ -234,6 +238,24 @@ The switch finds two ports automatically:
 
 These are the same port when the controller is the gateway.
 
+### Controller address from DHCP
+
+The switch can get the address of the controller from the DHCP server.
+The switch asks for DHCP option 43 and identifies itself with the vendor class `ubnt`.
+UniFi devices use the same procedure.
+
+The option contains sub-option 1 with the four bytes of the address.
+For the controller `192.168.1.10`, the value is `01:04:c0:a8:01:0a`.
+On a UniFi gateway, this is the setting **Option 43** of the DHCP server of the network.
+
+The switch uses the address in this sequence:
+
+1. The address from a `unifi controller` line.
+2. The address from DHCP option 43.
+3. The address of the default gateway.
+
+After the adoption, the switch always uses the controller that adopted it.
+
 The switch refuses a setting from the controller that disables the protected port.
 The switch also refuses a setting that removes the default network from the protected port.
 
@@ -249,7 +271,9 @@ Enter these commands in **System > Console** of the web interface.
 | `poe global <on\|off>` | Sets PoE on or off for all ports. |
 | `poe load` | Sends the firmware image to the PoE controller again. |
 
-The controller does not see a PoE change that you make with these commands.
+The **PoE** page of the web interface shows the same data and has a switch for each port.
+
+The controller does not see a PoE change that you make with these commands or with the PoE page.
 
 ## Recovery
 
@@ -273,7 +297,6 @@ Disconnect the mains power before you attach the clip.
 ## Limits
 
 - The internal RAM of the processor is almost full. Not all new functions can be added.
-- The firmware has no PoE page in the web interface.
 - A firmware update from UniFi installs nothing. The switch reports that the update is complete.
 - Other controller versions are not tested.
 
