@@ -350,6 +350,11 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 	key("version"); put('"'); xstr(uf_self.version); put('"');
 	key("serial"); put('"'); mac(uf_self.mac, 0); put('"');
 	key("num_port"); u32(UF_NPORTS);
+#if UF_POE_PORTS
+	if (uf_tele.poe_budget) {
+		key("total_max_power"); u32(uf_tele.poe_budget);
+	}
+#endif
 	key("state"); u32(uf_self.adopted ? 2 : 1);
 	key("adopted"); bool_(uf_self.adopted);
 	key("default"); bool_(!uf_self.adopted);

@@ -68,6 +68,14 @@ static __xdata struct uip_udp_conn * __xdata uf_udp;
 static __xdata uint8_t disc_pending;
 static __xdata uint8_t uplink_log = 0xff;	/* logical port the controller talks through */
 static __xdata uint8_t uplink_forced;		/* UniFi port set by CLI, 0 = automatic */
+#if UF_POE_PORTS
+/* PoE budget reported as total_max_power. The controller only shows it; the
+ * PSE controller does the real limiting. */
+#ifndef UF_POE_BUDGET
+#define UF_POE_BUDGET	120
+#endif
+static __xdata uint16_t poe_budget = UF_POE_BUDGET;
+#endif
 static __xdata uint8_t ctrl_ip[4];
 static __xdata uint16_t ctrl_port = 8080;
 static __xdata uint8_t g_started;
@@ -260,6 +268,9 @@ void uh_telemetry(void) __banked
 	__xdata struct uf_tport * __xdata t;
 	__xdata uint8_t code;
 
+#if UF_POE_PORTS
+	uf_tele.poe_budget = poe_budget;
+#endif
 	for (h_i = 0; h_i < UF_NPORTS; h_i++) {
 		t = &uf_tele.p[h_i];
 		h_l = log_port(h_i + 1);
@@ -721,6 +732,11 @@ static void status(void)
 	print_string("\n Uplink port: ");
 	itoa(uh_uplink_report());
 	print_string(uplink_forced ? " (set)" : (uf_gw_port != 0xff ? " (gateway)" : " (controller)"));
+#if UF_POE_PORTS
+	print_string("\n PoE budget reported: ");
+	itoa_short(poe_budget);
+	print_string(" W");
+#endif
 	print_string("\n Guarded port: ");
 	itoa(uh_uplink());
 	print_string("\n Informs/ok/fail: ");
@@ -797,6 +813,14 @@ void uf_cli(void) __banked
 	} else if (word_is(1, "forget")) {
 		if (g_started)
 			uf_agent_forget();
+#if UF_POE_PORTS
+	} else if (word_is(1, "budget")) {
+		v = word_num(2);
+		if (v <= 1000)
+			poe_budget = v;
+		else
+			print_string("unifi budget <watts, 0 = not reported>\n");
+#endif
 	} else if (word_is(1, "uplink")) {
 		v = word_num(2);
 		if (word_is(2, "auto"))
@@ -806,6 +830,6 @@ void uf_cli(void) __banked
 		else
 			print_string("unifi uplink <port|auto>\n");
 	} else {
-		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <port|auto>|discovery on|off]\n");
+		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <port|auto>|discovery on|off|budget <watts>]\n");
 	}
 }

@@ -130,6 +130,7 @@ void uh_telemetry(void)
 		p->poe_class = i == 1 ? 4 : 0xff;
 		p->poe_volt = 52;
 		p->poe_ma = 74;
+		uf_tele.poe_budget = 120;
 #endif
 	}
 }

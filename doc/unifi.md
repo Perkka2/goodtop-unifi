@@ -83,6 +83,7 @@ unifi uplink 1                         always protect UniFi port 1 (default: the
 unifi off | on                         stop / resume informing; "unifi off" in the configuration keeps it off
 unifi forget                           drop the adoption and reset the reported ports
 unifi discovery on|off                 UDP discovery broadcasts (default off, see below)
+unifi budget 120                       PoE shapes: watts reported as total_max_power (0 = not reported)
 ```
 
 Adopt the device in the controller. `set-inform` over SSH is not supported.

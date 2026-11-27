@@ -40,6 +40,9 @@ struct uf_tlldp {
 struct uf_tele {
 	struct uf_tport p[UF_NPORTS];
 	struct uf_tlldp lldp[UF_LLDP_MAX];
+#if UF_POE_PORTS
+	uint16_t poe_budget;	/* watts the power supply has for PoE, 0 = not reported */
+#endif
 };
 
 /* What the device says about itself */

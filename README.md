@@ -89,6 +89,9 @@ The build takes the image from your backup of the flash memory.
 Thus you must make the backup before you build the firmware.
 
 After a start, PoE is on for all eight ports.
+
+The switch reports a total PoE power to the controller. This value is only for the display in UniFi.
+The PoE controller of the switch sets the real limit.
 The controller can set PoE to off for each port.
 
 ## Tools and parts
@@ -228,6 +231,7 @@ Add these lines in **System > Startup configuration**. Save, then start the swit
 | `unifi off` | Stops the UniFi agent. The switch operates as a standard switch. |
 | `unifi uplink 3` | Sets port 3 as the uplink port and as the protected port. |
 | `passwd ...` | Sets the password of the web interface. |
+| `unifi budget 120` | Sets the PoE power in watts that the switch reports to the controller. The default is 120. |
 | `lldp on` | Starts LLDP. The switch then reports its LLDP neighbours to the controller. |
 | `ip 192.168.1.240` | Sets a fixed address. Remove the `ip dhcp` line. Add `gw` and `netmask`. |
 
