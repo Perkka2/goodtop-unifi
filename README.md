@@ -10,10 +10,11 @@ A UniFi Network controller can adopt the switch and control its ports, VLANs and
 
 The controller shows the switch as a **USW-Flex-2.5G-8-PoE** (Switch Flex 2.5G 8 PoE).
 
-This project is a fork of [HoraFlex](https://github.com/msaifuddin/HoraFlex).
+This project is a fork of [RTLPlayground](https://github.com/RTLPlayground/firmware).
+RTLPlayground is the base firmware.
+The UniFi agent comes from [HoraFlex](https://github.com/msaifuddin/HoraFlex).
 HoraFlex does the same task for the Horaco HC-SWTGW215AS switch.
 The HoraFlex instructions are in [HoraFlex.md](HoraFlex.md).
-The base firmware is [RTLPlayground](https://github.com/RTLPlayground/firmware).
 
 > This project has no relation to Ubiquiti or GoodTop. UniFi is a trademark of Ubiquiti Inc.
 > The UniFi device protocol has no public documentation.
@@ -27,10 +28,6 @@ The base firmware is [RTLPlayground](https://github.com/RTLPlayground/firmware).
 
 The tests used one GT-AFGW-SWTG218ANS with stock firmware V200.1.10.
 The controller was a self-hosted UniFi Network 10.6.109.
-
-The tests below used the firmware on the `main` branch.
-The firmware on the `upstream-rebase` branch uses a newer RTLPlayground base.
-That firmware compiles, but it has not operated on a switch.
 
 | Function | Status |
 |---|---|
