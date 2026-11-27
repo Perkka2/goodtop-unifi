@@ -150,7 +150,7 @@ ifneq ($(FLASH_DUMP),)
 endif
 
 # UniFi device emulation. The UniFi identity is separate from the hardware
-# MACHINE: e.g. make MACHINE=SWTG024AS_A_2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+# MACHINE: e.g. make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
 ifneq ($(UNIFI_MODEL),)
 	CC_FLAGS += -DUNIFI -DUNIFI_MODEL=\"$(UNIFI_MODEL)\"
 ifeq ($(FLASH_DUMP),)

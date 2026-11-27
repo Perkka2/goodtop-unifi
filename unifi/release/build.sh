@@ -4,7 +4,7 @@
 # Output in release/: the image for switches already running RTLPlayground,
 # the OEM web-upgrade image for switches on stock firmware, and SHA256SUMS.
 set -eu
-MACHINE=${1:-SWTG024AS_A_2_0_1_5C_1SFP}
+MACHINE=${1:-SWTG024AS_A_V2_0_1_5C_1SFP}
 CONFIG=${2:-unifi/release/hc-swtgw215as.txt}
 MODEL=${UNIFI_MODEL:-USWED35}
 VERSION=${UNIFI_VERSION:-2.1.8.971}
