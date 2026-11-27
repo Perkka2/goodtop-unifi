@@ -9,6 +9,7 @@
 extern __xdata uint8_t uf_rx_port;
 /* Logical port the default gateway was last heard on, 0xff when unknown */
 extern __xdata uint8_t uf_gw_port;
+extern __xdata uint8_t uf_dhcp_ctrl[4];	/* dhcp.c: controller from DHCP option 43, zero when none */
 
 void uf_tcp_appcall(void) __banked;
 void uf_udp_appcall(void) __banked;

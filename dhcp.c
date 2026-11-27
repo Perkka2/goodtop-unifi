@@ -52,6 +52,8 @@ __xdata uip_ipaddr_t server;
 #define DHCP_PARAM_ROUTER	3
 #define DHCP_PARAM_DNS		6
 #define DHCP_END		255
+#define DHCP_VENDOR		43
+#define DHCP_VENDOR_CLASS	60
 
 #pragma codeseg BANK3
 #pragma constseg BANK3
@@ -80,6 +82,35 @@ struct dhcp_pkt {
 
 __xdata uint32_t long_value;
 static __xdata uint16_t opt_end;
+
+#ifdef UNIFI
+/* UniFi controller from DHCP option 43 (sub-option 1, four bytes), all zero
+ * when the server sent none. Servers hand it to the vendor class "ubnt". */
+__xdata uint8_t uf_dhcp_ctrl[4];
+static __xdata uint16_t vend_end;
+#define DHCP_NPARAMS	4
+#else
+#define DHCP_NPARAMS	3
+#endif
+
+/* The parameter request list, and for the UniFi agent the vendor class */
+static void dhcp_addopt_params(void)
+{
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_NPARAMS;
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_SUBNET;
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_ROUTER;
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
+#ifdef UNIFI
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_VENDOR;
+	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_VENDOR_CLASS;
+	DHCP_OPT[dhcp_state.opt_ptr++] = 4;
+	DHCP_OPT[dhcp_state.opt_ptr++] = 'u';
+	DHCP_OPT[dhcp_state.opt_ptr++] = 'b';
+	DHCP_OPT[dhcp_state.opt_ptr++] = 'n';
+	DHCP_OPT[dhcp_state.opt_ptr++] = 't';
+#endif
+}
 
 /* Seconds without a lease before the static fallback address is used */
 #define DHCP_FALLBACK_SECS	60
@@ -183,11 +214,7 @@ void dhcp_send_discover(void)
 	dhcp_addopt_request_ip();
 	dhcp_addopt_hostname();
 
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 3;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_SUBNET;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_ROUTER;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
+	dhcp_addopt_params();
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
 	// Padding to 300 bytes
@@ -219,11 +246,7 @@ void dhcp_send_request(void)
 	dhcp_addopt_server_id();
 	dhcp_addopt_hostname();
 
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 3;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_SUBNET;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_ROUTER;
-	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
+	dhcp_addopt_params();
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
 	// Padding to 300 bytes
@@ -304,6 +327,22 @@ void parse_opts(void)
 			if (long_opt())
 				dhcp_state.renewal = long_value;
 			break;
+#ifdef UNIFI
+		case DHCP_VENDOR:
+			dhcp_state.opt_ptr++;
+			vend_end = DHCP_OPT[dhcp_state.opt_ptr++];
+			vend_end += dhcp_state.opt_ptr;
+			if (vend_end > opt_end)
+				vend_end = opt_end;
+			while (dhcp_state.opt_ptr + 2 <= vend_end) {
+				if (DHCP_OPT[dhcp_state.opt_ptr] == 1 && DHCP_OPT[dhcp_state.opt_ptr + 1] == 4
+				    && dhcp_state.opt_ptr + 6 <= vend_end)
+					memcpy(uf_dhcp_ctrl, &DHCP_OPT[dhcp_state.opt_ptr + 2], 4);
+				dhcp_state.opt_ptr += 2 + DHCP_OPT[dhcp_state.opt_ptr + 1];
+			}
+			dhcp_state.opt_ptr = vend_end;
+			break;
+#endif
 		case DHCP_END:
 			break;
 		default:
@@ -344,6 +383,9 @@ void parse_dhcp(void)
 		dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
 		dhcp_state.state = DHCP_START;
 	} else if (type == DHCP_MESSAGE_ACK && dhcp_state.state == DHCP_REQUEST_SENT) {
+#ifdef UNIFI
+		memset(uf_dhcp_ctrl, 0, 4);
+#endif
 		parse_opts();
 		print_string("DHCP ACK, our IP is "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');

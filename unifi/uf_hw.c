@@ -3,8 +3,9 @@
  * telemetry and configuration, uIP transport, CLI and diagnostics.
  *
  * The agent starts by itself after the startup configuration ran ("unifi off"
- * there prevents it). Without "unifi controller" it informs the network's
- * gateway, which is the controller on a UniFi gateway (UCG, UDM, ...).
+ * there prevents it). Without "unifi controller" it informs the address in
+ * DHCP option 43 of its lease, or else the network's gateway, which is the
+ * controller on a UniFi gateway (UCG, UDM, ...).
  *
  * UniFi port p is front-panel port p, i.e. logical port
  * machine.phys_to_log_port[p - 1]. In the default five-port shape the other
@@ -606,6 +607,13 @@ void uf_factory_reset(void) __banked
 	print_string(uf_store_commit() ? "UniFi adoption cleared\n" : "UniFi adoption could not be cleared\n");
 }
 
+/* A controller address from DHCP option 43 of the current lease */
+static uint8_t dhcp_ctrl(void)
+{
+	return dhcp_state.state == DHCP_LEASING
+	       && (uf_dhcp_ctrl[0] | uf_dhcp_ctrl[1] | uf_dhcp_ctrl[2] | uf_dhcp_ctrl[3]);
+}
+
 void uf_glue_poll(void) __banked
 {
 	__xdata uint16_t t0;
@@ -614,7 +622,10 @@ void uf_glue_poll(void) __banked
 		return;
 	copy_hostname();
 	if (ctrl_auto && !(uf_state.flags & UF_SF_ADOPTED)) {
-		memcpy(uf_state.ctrl_ip, (__xdata void *)uip_draddr, 4);
+		if (dhcp_ctrl())
+			memcpy(uf_state.ctrl_ip, uf_dhcp_ctrl, 4);
+		else
+			memcpy(uf_state.ctrl_ip, (__xdata void *)uip_draddr, 4);
 		uf_state.ctrl_port = 8080;
 	}
 	t0 = ticks16();
@@ -697,7 +708,8 @@ static void status(void)
 	print_ip4(g_started ? uf_state.ctrl_ip : ctrl_ip);
 	write_char(':');
 	itoa_short(g_started ? uf_state.ctrl_port : ctrl_port);
-	print_string(ctrl_auto && !(uf_state.flags & UF_SF_ADOPTED) ? " (gateway)" : "");
+	if (ctrl_auto && !(uf_state.flags & UF_SF_ADOPTED))
+		print_string(dhcp_ctrl() ? " (DHCP option 43)" : " (gateway)");
 	print_string("\n Adopted: ");
 	print_string(uf_state.flags & UF_SF_ADOPTED ? "yes" : "no");
 	print_string(uf_state.flags & UF_SF_GCM ? " (AES-GCM)" : "");
