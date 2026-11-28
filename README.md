@@ -57,7 +57,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Jumbo frames from the global switch settings | Tested |
 | Spanning tree: RSTP on | Tested |
 | Spanning tree: STP, off, priority, and off for one port | Not tested |
-| Remote syslog server from UniFi | Not tested |
+| Remote syslog server from UniFi | Tested |
 | Time server and time zone from UniFi | Tested |
 | Management VLAN other than 1 | Not available |
 
