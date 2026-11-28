@@ -40,7 +40,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | PoE on and off from UniFi | Tested |
 | Automatic detection of the uplink port | Tested |
 | VLANs from the controller | Tested |
-| Port enable and disable from the controller | Not tested on this switch |
+| Port enable and disable from the controller | Tested |
 | SFP+ port with a module | Not tested |
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters for each port (traffic in UniFi) | Tested |
