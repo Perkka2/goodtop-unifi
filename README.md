@@ -50,8 +50,8 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
 | Restart from UniFi | Not tested |
-| Locate from UniFi (the LEDs flash) | Command tested, LEDs not observed |
-| PoE power cycle of a port from UniFi | Not tested |
+| Locate from UniFi (the LEDs flash) | Tested |
+| PoE power cycle of a port from UniFi | Tested |
 | Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | Setting tested, no device was connected |
 | Temperature in UniFi | Tested |
 | Jumbo frames from the global switch settings | Tested |
@@ -59,6 +59,9 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Spanning tree: STP, off, priority, and off for one port | Not tested |
 | Remote syslog server from UniFi | Tested |
 | Time server and time zone from UniFi | Tested |
+| Port isolation | Not tested |
+| Egress rate limit for a port | Not tested |
+| Storm control for a port | Not tested |
 | Management VLAN other than 1 | Not available |
 
 "Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
@@ -103,6 +106,9 @@ The switch applies these settings from the controller:
 |---|---|
 | Port: link speed | 10, 100 or 1000 Mbit/s with full or half duplex. "Autonegotiate" permits all speeds. UniFi does not permit a fixed 2.5 Gbit/s. |
 | Port: spanning tree off | The port does not take part in the spanning tree. |
+| Port: isolation | Isolated ports cannot send to other isolated ports. They can send to all other ports. |
+| Port: egress rate limit | The switch limits the data that it sends out of the port. The steps are 16 kbit/s. |
+| Port: storm control | A limit in packets per second for broadcast, multicast and unknown unicast. The largest limit is 1048575. Limits above 32767 are rounded down to a multiple of 64. The percentage type is not supported. |
 | Global switch settings: jumbo frames | Off: the largest frame is 1536 bytes. On: the largest frame is 16383 bytes. |
 | Global switch settings: spanning tree | RSTP, STP or off. The priority of the switch is set for each device. |
 | Remote syslog server | The switch sends its log to this address and port. |
@@ -116,8 +122,11 @@ configuration stays in use until the controller sets a different one.
 These buttons in UniFi operate: **Restart**, **Locate** and **Power cycle** (for a PoE port that supplies power).
 **Locate** makes all LEDs flash. `unifi locate on` and `unifi locate off` in the console do the same.
 
-Other UniFi settings have no effect. Examples are flow control, port isolation, rate limits, storm control,
-link aggregation, port mirroring, IGMP snooping, DHCP guarding and 802.1X.
+The switch gets a command from the controller when it sends its next report. Thus a button can take up to
+30 seconds to have an effect.
+
+Other UniFi settings have no effect. Examples are flow control, link aggregation, port mirroring,
+IGMP snooping, DHCP guarding and 802.1X.
 
 ## PoE
 

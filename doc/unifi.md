@@ -111,11 +111,18 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
 - Spanning tree: `switch.stp.version` (rstp, stp, disabled), `switch.stp.priority` and
   `switch.port.N.stp.port_mode`. The controller only sends these because the inform carries
   `switch_caps.feature_caps` with the spanning tree bit; the other bits are listed in `uf_msg.h`.
+- `switch.port.N.isolation`: an isolated port reaches itself, the CPU and every port that is not
+  isolated. `switch.port.N.egress_rate_limit_kbps`: the egress bandwidth limit.
+  `switch.port.N.stormctrl.*` with type `rate`: limits in packets per second, where the multicast
+  limit goes to both the known and the unknown multicast meter. All three need their bit in
+  `feature_caps`. Storm limits are stored in 16 bits (see `uf_cfg.h`) so the plan still fits the
+  512-byte record of the five-port shape.
 - `syslog.remote.*`, `ntpclient.1.server` (first server only) and `system.timezone` (POSIX TZ:
   the offset, and the EU or US daylight saving rule) set the firmware's syslog and NTP clients.
   Only a change reaches them, so the startup configuration's own settings stay until then.
 - Controller commands, all only from GCM-authenticated responses: `reboot`, `set-locate` and
-  `unset-locate` (all LED outputs toggled twice a second), `power-cycle` (PoE off for 3 s).
+  `unset-locate` (all LED outputs toggled twice a second, reported as `locating`), `power-cycle`
+  (PoE off for 3 s). A command arrives with the response to the next inform.
 - Telemetry: link, speed and packet/error counters per port, and the chip temperature.
 - With `USWED37` and a PoE driver: PoE state, class, voltage, current and power per port.
 
@@ -151,8 +158,8 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
   forwarding does not.
 - Responses larger than 8 KiB are rejected (largest seen: about 3 KiB; each claimed capability
   bit adds lines for every port).
-- Flow control, isolation, rate limit, storm control, aggregation, mirroring and IGMP snooping
-  from the controller are not applied.
+- Flow control, aggregation, mirroring and IGMP snooping from the controller are not applied.
+- `uf_cfg.c` is in BANK4; BANK5 has no room for it.
 
 ## Flash backup without a programmer
 
