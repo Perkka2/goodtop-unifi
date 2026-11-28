@@ -391,8 +391,43 @@ static void tamper_and_policy(void)
 	/* unknown types and commands are logged and ignored */
 	CHECK(run_until_busy(40));
 	take_request(authkey);
-	respond("{\"_type\":\"cmd\",\"cmd\":\"set-locate\"}", 2);
-	CHECK(log_has("command ignored: set-locate"));
+	respond("{\"_type\":\"cmd\",\"cmd\":\"cable-test\"}", 2);
+	CHECK(log_has("command ignored: cable-test"));
+	/* locate, PoE power cycle and restart, as Network 10.6.109 sends them */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"cmd\",\"cmd\":\"set-locate\",\"device_id\":\"6b0b\",\"time\":1795889287556}", 2);
+	CHECK_EQ(fk_locate, 1);
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"cmd\",\"cmd\":\"unset-locate\"}", 2);
+	CHECK_EQ(fk_locate, 0);
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"cmd\",\"cmd\":\"power-cycle\",\"port\":2,\"device_id\":\"6b0b\"}", 2);
+#if UF_POE_PORTS
+	CHECK_EQ(fk_cycle_port, 2);
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	fk_cycle_port = 0;
+	respond("{\"_type\":\"cmd\",\"cmd\":\"power-cycle\",\"port\":9}", 2);
+	CHECK_EQ(fk_cycle_port, 0);		/* not a PoE port */
+#else
+	CHECK(log_has("command ignored: power-cycle"));
+#endif
+	/* not authenticated: no command and no restart */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"cmd\",\"cmd\":\"set-locate\"}", 1);
+	CHECK_EQ(fk_locate, 0);
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"reboot\",\"reboot_type\":\"soft\"}", 1);
+	CHECK_EQ(fk_reboots, 0);
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"reboot\",\"reboot_type\":\"soft\"}", 2);
+	CHECK_EQ(fk_reboots, 1);
 	CHECK(run_until_busy(40));
 	take_request(authkey);
 	respond("{\"_type\":\"brand-new\"}", 2);

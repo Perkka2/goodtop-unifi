@@ -22,6 +22,8 @@ uint16_t fk_tcp_port;
 int fk_disc_requests;
 uint8_t fk_rand;
 char fk_log[8192];
+int fk_reboots;
+uint8_t fk_locate, fk_cycle_port;
 
 void fk_reset_flash(void)
 {
@@ -142,6 +144,9 @@ void uh_telemetry(void)
 	}
 }
 
+void uh_reboot(void) { fk_reboots++; }
+void uh_locate(uint8_t on) { fk_locate = on; }
+void uh_poe_cycle(uint8_t p) { fk_cycle_port = p; }
 uint8_t uh_uplink(void) { return fk_uplink; }
 uint8_t uh_uplink_report(void) { return fk_uplink_report ? fk_uplink_report : fk_uplink; }
 

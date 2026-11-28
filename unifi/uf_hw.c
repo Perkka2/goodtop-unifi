@@ -76,6 +76,16 @@ static __xdata uint8_t uplink_forced;		/* UniFi port set by CLI, 0 = automatic *
 #endif
 static __xdata uint16_t poe_budget = UF_POE_BUDGET;
 #endif
+/* Controller commands waiting for uf_glue_poll(); times are 5 ms ticks */
+static __xdata uint8_t reboot_due;
+static __xdata uint16_t reboot_t;
+static __xdata uint8_t locating, locate_dark;
+static __xdata uint16_t locate_t;
+static __xdata uint8_t locate_reg[4];
+#if UF_POE_PORTS
+static __xdata uf_pmask_t cycle_mask;
+static __xdata uint16_t cycle_t;
+#endif
 static __xdata uint8_t ctrl_ip[4];
 static __xdata uint16_t ctrl_port = 8080;
 static __xdata uint8_t g_started;
@@ -541,6 +551,68 @@ uint8_t uh_apply(void) __banked
 	return UF_AE_NONE;
 }
 
+void uh_reboot(void) __banked
+{
+	reboot_due = 1;
+	reboot_t = ticks16();
+}
+
+/* All LED outputs are switched off and on again twice a second */
+void uh_locate(__xdata uint8_t on) __banked
+{
+	if (on && !locating) {
+		reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
+		memcpy(locate_reg, sfr_data, 4);
+		locate_t = ticks16();
+		locate_dark = 0;
+	} else if (!on && locating) {
+		memcpy(sfr_data, locate_reg, 4);
+		reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
+	}
+	locating = on;
+}
+
+void uh_poe_cycle(__xdata uint8_t p) __banked
+{
+#if UF_POE_PORTS && defined(POE_PRESENT)
+	if (!p || p > UF_POE_PORTS || (uf_live.nv != 0xff && (uf_live.poe_off & UF_PBIT(p - 1))))
+		return;
+	poe_port_set(p - 1, 0);
+	cycle_mask |= UF_PBIT(p - 1);
+	cycle_t = ticks16();
+#else
+	p;
+#endif
+}
+
+/* The delayed part of the controller commands */
+static void cmd_poll(void)
+{
+	/* A second for the connection to close and the log line to leave */
+	if (reboot_due && (uint16_t)(ticks16() - reboot_t) >= 200) {
+		REG_SET(RTL837X_REG_RESET, 1);
+		while (1)
+			;
+	}
+	if (locating && (uint16_t)(ticks16() - locate_t) >= 100) {
+		locate_t = ticks16();
+		locate_dark = !locate_dark;
+		if (locate_dark)
+			sfr_data[0] = sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
+		else
+			memcpy(sfr_data, locate_reg, 4);
+		reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
+	}
+#if UF_POE_PORTS && defined(POE_PRESENT)
+	if (cycle_mask && (uint16_t)(ticks16() - cycle_t) >= 600) {
+		for (h_i = 0; h_i < UF_POE_PORTS; h_i++)
+			if ((cycle_mask & UF_PBIT(h_i)) && !(uf_live.nv != 0xff && (uf_live.poe_off & UF_PBIT(h_i))))
+				poe_port_set(h_i, 1);
+		cycle_mask = 0;
+	}
+#endif
+}
+
 uint8_t uh_tcp_open(__xdata const uint8_t * __xdata ip, __xdata uint16_t port) __banked
 {
 	__xdata uip_ipaddr_t a;
@@ -685,6 +757,7 @@ void uf_glue_poll(void) __banked
 {
 	__xdata uint16_t t0;
 
+	cmd_poll();
 	if (!g_started || !uf_agent.enabled)
 		return;
 	copy_hostname();
@@ -877,6 +950,8 @@ void uf_cli(void) __banked
 		else
 			print_string("unifi budget <watts, 0 = not reported>\n");
 #endif
+	} else if (word_is(1, "locate")) {
+		uh_locate(word_is(2, "on"));
 	} else if (word_is(1, "uplink")) {
 		v = word_num(2);
 		if (word_is(2, "auto"))
@@ -886,6 +961,6 @@ void uf_cli(void) __banked
 		else
 			print_string("unifi uplink <port|auto>\n");
 	} else {
-		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <port|auto>|discovery on|off|budget <watts>]\n");
+		print_string("unifi [status|controller <ip> [port]|controller auto|on|off|forget|uplink <port|auto>|discovery on|off|budget <watts>|locate on|off]\n");
 	}
 }

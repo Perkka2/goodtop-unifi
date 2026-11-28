@@ -445,6 +445,49 @@ static uint8_t is_reset_type(void)
 		|| type_is("remove") || type_is("restore-default");
 }
 
+static uint8_t cmd_is(UF_C const char * UF_X s)
+{
+	UF_X const char * UF_X t = jstr(UF_JK_CMD);
+
+	if (!t)
+		return 0;
+	while (*s && *s == *t) {
+		s++;
+		t++;
+	}
+	return !*s && !*t;
+}
+
+/* Commands change what the switch does, so they need the same proof as a reset */
+static void command(void)
+{
+#if UF_POE_PORTS
+	UF_X uint32_t v;
+#endif
+
+	if (!a_auth || !adopted()) {
+		uh_log("unifi: command ignored, response not GCM-authenticated", 0);
+	} else if (cmd_is("set-locate")) {
+		uh_locate(1);
+	} else if (cmd_is("unset-locate")) {
+		uh_locate(0);
+#if UF_POE_PORTS
+	} else if (cmd_is("power-cycle")) {
+		v = uf_json_uint(a_p, UF_JK_PORT, 0);
+		if (v >= 1 && v <= UF_POE_PORTS) {
+			uh_log("unifi: PoE power cycle on port ", (uint16_t)v);
+			uh_poe_cycle((uint8_t)v);
+		} else {
+			uh_log("unifi: power-cycle without a PoE port ignored", 0);
+		}
+#endif
+	} else if (jstr(UF_JK_CMD)) {
+		uh_log_x("unifi: controller command ignored: ", jstr(UF_JK_CMD));
+	} else {
+		uh_log("unifi: controller command ignored", 0);
+	}
+}
+
 static void handle_response(void)
 {
 	UF_X uint32_t v;
@@ -481,11 +524,15 @@ static void handle_response(void)
 			uh_log("unifi: reset ignored, response not GCM-authenticated", 0);
 	} else if (type_is("upgrade")) {
 		upgrade();
+	} else if (type_is("reboot")) {
+		if (a_auth && adopted()) {
+			uh_log("unifi: restart requested by the controller", 0);
+			uh_reboot();
+		} else {
+			uh_log("unifi: restart ignored, response not GCM-authenticated", 0);
+		}
 	} else if (type_is("cmd")) {
-		if (jstr(UF_JK_CMD))
-			uh_log_x("unifi: controller command ignored: ", jstr(UF_JK_CMD));
-		else
-			uh_log("unifi: controller command ignored", 0);
+		command();
 	} else if (jstr(UF_JK_TYPE)) {
 		uh_log_x("unifi: unknown response type ignored: ", jstr(UF_JK_TYPE));
 	} else {

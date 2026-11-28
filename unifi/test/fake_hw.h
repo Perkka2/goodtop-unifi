@@ -24,6 +24,8 @@ extern uint8_t fk_tcp_ip[4];
 extern uint16_t fk_tcp_port;
 extern int fk_disc_requests;
 extern char fk_log[8192];
+extern int fk_reboots;
+extern uint8_t fk_locate, fk_cycle_port;
 
 void fk_reset_flash(void);
 #endif

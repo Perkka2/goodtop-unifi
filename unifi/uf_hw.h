@@ -36,6 +36,13 @@ uint8_t uh_tcp_open(UF_X const uint8_t * UF_X ip, UF_X uint16_t port) UF_BANKED;
 /* Ask for a UDP discovery broadcast at the next opportunity */
 void uh_udp_discovery(void) UF_BANKED;
 
+/* Controller commands. All take effect after the current response is handled */
+void uh_reboot(void) UF_BANKED;
+/* Blink the LEDs so the switch can be found (on = 1), or stop */
+void uh_locate(UF_X uint8_t on) UF_BANKED;
+/* Take PoE off UniFi port p for a few seconds */
+void uh_poe_cycle(UF_X uint8_t p) UF_BANKED;
+
 #define UF_AE_NONE	0
 #define UF_AE_VERIFY	1	/* hardware read-back differs from the plan */
 #define UF_AE_TABLE	2	/* hardware table/scan failed */
