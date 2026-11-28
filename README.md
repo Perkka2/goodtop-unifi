@@ -45,7 +45,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters for each port (traffic in UniFi) | Tested |
 | Processor load and memory use in UniFi | Tested |
-| Client lists for each port | Not tested |
+| Client lists for each port | Tested |
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
@@ -85,6 +85,11 @@ Some switches with almost the same model name have a different PCB.
 Examine the PCB marking before you install this firmware.
 
 ## What UniFi shows
+
+<p align="center">
+  <img src="doc/images/goodtop/unifi-topology.png" alt="The switch in the UniFi topology, with its clients, PoE power and temperature" width="900"><br>
+  <em>The adopted switch in UniFi Network. The names and addresses in the picture are replaced.</em>
+</p>
 
 The UniFi model has 10 ports. This switch has 9 ports.
 
