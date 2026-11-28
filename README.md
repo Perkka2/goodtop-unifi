@@ -50,14 +50,15 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
 | Restart from UniFi | Not tested |
-| Locate from UniFi (the LEDs flash) | Not tested |
+| Locate from UniFi (the LEDs flash) | Command tested, LEDs not observed |
 | PoE power cycle of a port from UniFi | Not tested |
-| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | Not tested |
-| Temperature in UniFi | Not tested |
-| Jumbo frames from the global switch settings | Not tested |
-| Spanning tree (RSTP, STP or off, priority, and off for one port) | Not tested |
+| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | Setting tested, no device was connected |
+| Temperature in UniFi | Tested |
+| Jumbo frames from the global switch settings | Tested |
+| Spanning tree: RSTP on | Tested |
+| Spanning tree: STP, off, priority, and off for one port | Not tested |
 | Remote syslog server from UniFi | Not tested |
-| Time server and time zone from UniFi | Not tested |
+| Time server and time zone from UniFi | Tested |
 | Management VLAN other than 1 | Not available |
 
 "Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
