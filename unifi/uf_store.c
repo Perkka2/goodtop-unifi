@@ -118,6 +118,7 @@ static uint8_t valid(UF_X const uint8_t * UF_X r)
 }
 
 static UF_X uint16_t s_len;
+UF_X uint8_t uf_store_old_plan;
 
 /* Fills uf_state from a record. Returns 0 when the record is not valid */
 uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
@@ -136,11 +137,13 @@ uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 	uf_state.fwver[UF_FWVER_LEN - 1] = 0;
 	/* A plan laid out by an unknown build is dropped, not misread */
 	s_len = ((uint16_t)r[6] << 8) | r[7];
+	uf_store_old_plan = 0;
 	if ((uf_state.flags & UF_SF_PLAN) && s_len == sizeof(uf_plan)) {
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, sizeof(uf_plan));
 	} else if ((uf_state.flags & UF_SF_PLAN) && s_len == PLAN_LEN_1) {
 		uf_plan_default();	/* for what the old plan does not have */
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, PLAN_LEN_1);
+		uf_store_old_plan = 1;
 	} else {
 		uf_state.flags &= ~UF_SF_PLAN;
 	}

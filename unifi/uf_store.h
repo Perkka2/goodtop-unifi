@@ -55,6 +55,8 @@ extern UF_X struct uf_state uf_state;
 extern UF_X uint8_t uf_store_slot;
 /* Set when a slot holds data that is not ours; no writes happen then */
 extern UF_X uint8_t uf_store_foreign;
+/* Set when the loaded plan came from an older build and lacks its newer settings */
+extern UF_X uint8_t uf_store_old_plan;
 
 /* Loads the newest valid record, or defaults (unadopted, epoch 0). A stored
  * plan is loaded into uf_plan (UF_SF_PLAN set in uf_state.flags) */

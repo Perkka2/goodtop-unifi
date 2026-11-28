@@ -176,6 +176,14 @@ void uf_agent_init(UF_X const uint8_t * UF_X mac, UF_X const uint8_t * UF_X ctrl
 		if (uh_apply() == UF_AE_NONE) {
 			uf_memcpy((UF_X uint8_t *)&uf_live, (UF_X uint8_t *)&uf_plan, sizeof(uf_plan));
 			uf_memcpy((UF_X uint8_t *)uf_self.cfgversion, (UF_X uint8_t *)uf_state.cfgversion, UF_CFGVER_LEN);
+			/* A plan from an older build has none of the newer settings. The
+			 * controller sends its configuration again to a device that reports
+			 * a version it does not know, but not to one that reports "?". */
+			if (uf_store_old_plan) {
+				uf_self.cfgversion[0] = 'u';
+				uf_self.cfgversion[1] = 'p';
+				uf_self.cfgversion[2] = 0;
+			}
 			uf_agent.applied = 1;
 			uh_log_x("unifi: stored config applied, cfgversion ", uf_self.cfgversion);
 		} else {

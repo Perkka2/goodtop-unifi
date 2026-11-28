@@ -549,6 +549,33 @@ static void old_plan_kept(void)
 	CHECK_EQ(uf_plan.m.jumbo, 0);
 	CHECK_EQ(uf_plan.m.stp, UF_STP_UNSET);
 	CHECK_EQ(uf_plan.m.syslog_port, 514);
+	CHECK(uf_store_old_plan);
+	/* booted from it, the device reports a version the controller does not know,
+	 * which makes the controller send its configuration again */
+	fk_reset_flash();
+	uh_flash_write(UF_STORE_SLOT_A, rec, UF_REC_LEN);
+	boot();
+	CHECK(uf_self.adopted);
+	CHECK_EQ(fk_applied.pvid[1], 2);
+	CHECK_STR(uf_self.cfgversion, "up");
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	CHECK(strstr(plain, "\"cfgversion\":\"up\""));
+	respond(setparam_cfg, 2);
+	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	/* the record written by that apply has the current layout */
+	boot();
+	CHECK(!uf_store_old_plan);
+	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	uf_store_encode(rec);
+	rec[6] = (uint8_t)(old >> 8);
+	rec[7] = (uint8_t)old;
 	/* any other length is still dropped */
 	rec[7]--;
 	crc = uf_crc32(rec, UF_REC_LEN - 4);
