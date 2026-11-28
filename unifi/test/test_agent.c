@@ -237,7 +237,7 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"mem_total\":49151,\"mem_used\":41709,"));
 	CHECK(strstr(plain, "\"system-stats\":{\"cpu\":37,\"mem\":85,"));
 	CHECK(strstr(plain, "\"rx_bytes\":256,\"tx_bytes\":100,"));
-	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":64,\"vlan_caps\":7},\"has_temperature\":true"));
+	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"vlan_caps\":7},\"has_temperature\":true"));
 	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"state\":"));
 	/* port 5 has a forced link, the others autonegotiate */
 	CHECK(strstr(plain, "\"port_idx\":5,") && strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":")
@@ -529,7 +529,27 @@ static void old_plan_kept(void)
 {
 	static uint8_t rec[UF_REC_LEN];
 	uint16_t old = (uint16_t)offsetof(struct uf_plan, link);
+	uint16_t old2 = (uint16_t)offsetof(struct uf_plan, isolated);
 	uint32_t crc;
+
+	/* the layout before isolation and the rate limits */
+	uf_live.link[2] = UF_LK_100;
+	uf_live.isolated = 0x04;
+	uf_store_encode(rec);
+	rec[6] = (uint8_t)(old2 >> 8);
+	rec[7] = (uint8_t)old2;
+	memset(rec + 96 + old2, 0, sizeof(struct uf_plan) - old2);
+	crc = uf_crc32(rec, UF_REC_LEN - 4);
+	rec[UF_REC_LEN - 4] = (uint8_t)(crc >> 24); rec[UF_REC_LEN - 3] = (uint8_t)(crc >> 16);
+	rec[UF_REC_LEN - 2] = (uint8_t)(crc >> 8); rec[UF_REC_LEN - 1] = (uint8_t)crc;
+	memset(&uf_plan, 0xee, sizeof(uf_plan));
+	CHECK(uf_store_decode(rec));
+	CHECK(uf_state.flags & UF_SF_PLAN);
+	CHECK(uf_store_old_plan);
+	CHECK_EQ(uf_plan.link[2], UF_LK_100);
+	CHECK_EQ(uf_plan.isolated, 0);
+	CHECK_EQ(uf_plan.storm[2][0], 0);
+	uf_live.isolated = 0;
 
 	uf_live.link[2] = UF_LK_100;
 	uf_live.m.jumbo = 1;

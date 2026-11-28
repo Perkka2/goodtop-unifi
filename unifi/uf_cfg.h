@@ -37,6 +37,18 @@
 
 #define UF_NTP_LEN	40	/* time server name, NUL terminated */
 
+/*
+ * Storm control limits, packets per second, for broadcast, multicast and
+ * unknown unicast. Kept in 16 bits so the plan still fits its flash record:
+ * 0 is off, up to 0x7fff is the rate, and above that bit 15 is set and the
+ * low bits are the rate / 64.
+ */
+#define UF_ST_BCAST	0
+#define UF_ST_MCAST	1
+#define UF_ST_UCAST	2
+#define UF_ST_N		3
+#define UF_ST_BIG	0x8000
+
 /* Errors: the whole configuration is rejected and nothing is applied */
 #define UF_CE_NONE		0
 #define UF_CE_SYNTAX		1	/* switch.* line without '=' or bad key shape */
@@ -77,6 +89,11 @@ struct uf_sport {
 	uint8_t poe_off;
 	uint8_t autoneg_off;
 	uint8_t stp_off;
+	uint8_t isolated;
+	uint8_t storm_on;	/* stormctrl.status=enabled */
+	uint8_t storm_rate;	/* stormctrl.type=rate; the percentage type is not supported */
+	uint16_t storm[UF_ST_N];
+	uint8_t egress[3];	/* kbit/s, big endian, 0 = no limit */
 	uint8_t half;
 	uint16_t speed;
 	char name[UF_NAME_LEN];
@@ -127,6 +144,9 @@ struct uf_plan {
 	uint8_t link[UF_NPORTS];	/* UF_LK_* */
 	uf_pmask_t stp_off;		/* ports kept out of the spanning tree */
 	struct uf_misc m;
+	uf_pmask_t isolated;		/* ports that only reach ports outside this set */
+	uint8_t egress[UF_NPORTS][3];	/* kbit/s, big endian, 0 = no limit */
+	uint16_t storm[UF_NPORTS][UF_ST_N];
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;

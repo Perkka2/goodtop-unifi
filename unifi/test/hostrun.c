@@ -89,7 +89,12 @@ uint8_t uh_apply(void)
 		printf("        vid %u member %02x tagged %02x\n", uf_plan.vid[i], uf_plan.member[i], uf_plan.tagged[i]);
 	for (int i = 0; i < UF_NPORTS; i++)
 		printf("        port %d pvid %u link %02x\n", i + 1, uf_plan.pvid[i], uf_plan.link[i]);
-	printf("        stp off ports %03x\n", uf_plan.stp_off);
+	printf("        stp off ports %03x isolated %03x\n", uf_plan.stp_off, uf_plan.isolated);
+	for (int i = 0; i < UF_NPORTS; i++)
+		if (uf_plan.egress[i][0] | uf_plan.egress[i][1] | uf_plan.egress[i][2] | uf_plan.storm[i][0] | uf_plan.storm[i][1] | uf_plan.storm[i][2])
+			printf("        port %d egress %u kbit/s storm bcast %04x mcast %04x ucast %04x\n", i + 1,
+			       uf_plan.egress[i][0] << 16 | uf_plan.egress[i][1] << 8 | uf_plan.egress[i][2],
+			       uf_plan.storm[i][0], uf_plan.storm[i][1], uf_plan.storm[i][2]);
 	printf("        jumbo %u stp %u prio %u syslog %u %u.%u.%u.%u:%u ntp \"%s\" tz %d dst %u\n", uf_plan.m.jumbo, uf_plan.m.stp,
 	       uf_plan.m.stp_prio << 8, uf_plan.m.syslog_on, uf_plan.m.syslog_ip[0], uf_plan.m.syslog_ip[1], uf_plan.m.syslog_ip[2],
 	       uf_plan.m.syslog_ip[3], uf_plan.m.syslog_port, uf_plan.m.ntp, uf_plan.m.has_tz ? uf_plan.m.tz_min : 0, uf_plan.m.tz_dst);

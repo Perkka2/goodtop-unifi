@@ -12,6 +12,10 @@
  *   switch.stp.version=rstp|stp|disabled  .priority=<n*4096>
  *   switch.port.<P>.stp.port_mode=enabled|disabled
  *     (both only when the inform has UF_CAP_STP in switch_caps.feature_caps)
+ *   switch.port.<P>.isolation=enabled                      (UF_CAP_ISOLATION)
+ *   switch.port.<P>.egress_rate_limit_kbps=<64..9999999>   (UF_CAP_EGRESS)
+ *   switch.port.<P>.stormctrl.status=enabled  .type=rate|level
+ *     .bcast=<pps>  .mcast=<pps>  .ucast=<pps>             (UF_CAP_STORM)
  *   syslog.remote.ip=<a.b.c.d>  .port=<n>  .status=enabled
  *   ntpclient.1.server=<name>  .status=enabled
  *   system.timezone=<POSIX TZ, e.g. CET-1CEST,M3.5.0,M10.5.0/3>
@@ -21,8 +25,9 @@
 #include "uf_cfg.h"
 
 #ifdef __SDCC
-#pragma codeseg BANK5
-#pragma constseg BANK5
+/* BANK5, where the rest of the agent is, is full */
+#pragma codeseg BANK4
+#pragma constseg BANK4
 #endif
 
 UF_X struct uf_mgmt uf_mgmt;
@@ -314,6 +319,46 @@ static void sys_vlan_line(void)
 	}
 }
 
+/* Decimal value of the line, at most 24 bits, into three bytes; 0 when bad */
+static UF_X uint32_t d_acc;
+
+static uint8_t val_u24(UF_X uint8_t * UF_X out)
+{
+	UF_X const char * UF_X p = vs;
+
+	d_acc = 0;
+	if (p >= ve || ve - p > 8)
+		return 0;
+	while (p < ve) {
+		if (*p < '0' || *p > '9')
+			return 0;
+		d_acc = (d_acc << 3) + (d_acc << 1) + (uint8_t)(*p++ - '0');
+	}
+	if (d_acc > 0xffffffUL)
+		return 0;
+	out[0] = (uint8_t)(d_acc >> 16);
+	out[1] = (uint8_t)(d_acc >> 8);
+	out[2] = (uint8_t)d_acc;
+	return 1;
+}
+
+/* A storm limit as UF_ST_* stores it; no packets at all becomes one a second */
+static uint16_t val_storm(void)
+{
+	UF_X uint8_t b[3];
+
+	if (!val_u24(b))
+		return 0;
+	if (!d_acc)
+		return 1;
+	if (d_acc <= 0x7fff)
+		return (uint16_t)d_acc;
+	d_acc >>= 6;
+	if (d_acc > 0x7fff)
+		d_acc = 0x7fff;
+	return UF_ST_BIG | (uint16_t)d_acc;
+}
+
 static void sys_port_line(void)
 {
 	UF_X uint16_t port, v;
@@ -354,6 +399,22 @@ static void sys_port_line(void)
 		sp->half = val_is("disabled");
 	} else if (key_rest_is("stp.port_mode")) {
 		sp->stp_off = val_is("disabled");
+	} else if (key_rest_is("isolation")) {
+		sp->isolated = val_is("enabled");
+	} else if (key_rest_is("egress_rate_limit_kbps")) {
+		if (!val_u24(sp->egress))
+			{ sys_fail(UF_CE_VALUE); return; }
+	} else if (eat("stormctrl.")) {
+		if (key_rest_is("status"))
+			sp->storm_on = val_is("enabled");
+		else if (key_rest_is("type"))
+			sp->storm_rate = val_is("rate");
+		else if (key_rest_is("bcast"))
+			sp->storm[UF_ST_BCAST] = val_storm();
+		else if (key_rest_is("mcast"))
+			sp->storm[UF_ST_MCAST] = val_storm();
+		else if (key_rest_is("ucast"))
+			sp->storm[UF_ST_UCAST] = val_storm();
 	} else if (key_rest_is("name")) {
 		for (i = 0; vs + i < ve && i < UF_NAME_LEN - 1; i++) {
 			c = vs[i];
@@ -608,9 +669,15 @@ uint8_t uf_plan_build(void) UF_BANKED
 			continue;
 		uf_plan.link[p_j] = uf_sys.p[p_j].half ? m : (m | UF_LK_FULL);
 	}
-	for (p_j = 0; p_j < UF_NPORTS; p_j++)
+	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
 		if (uf_sys.p[p_j].stp_off)
 			uf_plan.stp_off |= UF_PBIT(p_j);
+		if (uf_sys.p[p_j].isolated)
+			uf_plan.isolated |= UF_PBIT(p_j);
+		uf_memcpy(uf_plan.egress[p_j], uf_sys.p[p_j].egress, 3);
+		if (uf_sys.p[p_j].storm_on && uf_sys.p[p_j].storm_rate)
+			uf_memcpy((UF_X uint8_t *)uf_plan.storm[p_j], (UF_X uint8_t *)uf_sys.p[p_j].storm, sizeof(uf_plan.storm[0]));
+	}
 	uf_memcpy((UF_X uint8_t *)&uf_plan.m, (UF_X uint8_t *)&uf_sys.m, sizeof(uf_plan.m));
 	if (uf_sys.ntp_off)
 		uf_plan.m.ntp[0] = 0;

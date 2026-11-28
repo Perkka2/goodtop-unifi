@@ -39,6 +39,8 @@
 #include "rtl837x_stp.h"
 #include "syslog.h"
 #include "ntp.h"
+#include "rtl837x_bandwidth.h"
+#include "rtl837x_storm.h"
 #if UF_POE_PORTS && defined(POE_PRESENT)
 #include "poe/poe.h"
 #endif
@@ -615,6 +617,117 @@ static void apply_misc(void)
 	}
 }
 
+static __xdata uint16_t h_iso, h_all, h_st;
+/* A rate for the bandwidth and storm functions. Built and tested a byte at a
+ * time (low byte first): 32-bit expressions cost internal RAM. */
+static __xdata uint32_t h_rate;
+#define RATE_B	((__xdata uint8_t *)&h_rate)
+static __xdata uint8_t h_t, h_k, h_first;
+
+/* One storm limit of logical port h_l: hardware type h_k, UF_ST_* value h_st */
+static void storm_apply(void)
+{
+	if (!h_st) {
+		storm_off(h_l, h_k);
+		return;
+	}
+	RATE_B[0] = (uint8_t)h_st;
+	RATE_B[1] = (uint8_t)(h_st >> 8);
+	RATE_B[2] = RATE_B[3] = 0;
+	if (h_st & UF_ST_BIG) {
+		h_st &= 0x7fff;		/* the rate / 64 */
+		RATE_B[0] = (uint8_t)(h_st << 6);
+		RATE_B[1] = (uint8_t)(h_st >> 2);
+		RATE_B[2] = (uint8_t)(h_st >> 10);
+	}
+	if (RATE_B[2] > 0x0f) {		/* a meter counts to 0xfffff */
+		RATE_B[2] = 0x0f;
+		RATE_B[1] = RATE_B[0] = 0xff;
+	}
+	storm_set(h_l, h_k, h_rate, 1);
+}
+
+/*
+ * Isolation, egress limit and storm control. As in apply_misc() only changes
+ * reach the hardware, and the first apply of a boot only sets what the
+ * controller has switched on.
+ */
+static void apply_limits(void)
+{
+	h_first = uf_live.nv == 0xff;
+
+	/* An isolated port reaches every port that is not isolated, and itself */
+	h_chg = 0;
+	if (h_first) {
+		if (uf_plan.isolated)
+			h_chg = 1;
+	} else if (uf_plan.isolated != uf_live.isolated) {
+		h_chg = 1;
+	}
+	if (h_chg) {
+		h_iso = to_logical(uf_plan.isolated);
+		h_all = PMASK_CPU;
+		for (h_b = MACHINE_MIN_PORT; h_b <= MACHINE_MAX_PORT; h_b++)
+			h_all |= (uint16_t)1 << h_b;
+		for (h_t = 0; h_t < UF_NPORTS; h_t++) {
+			h_l = log_port(h_t + 1);
+			if (h_l == 0xff)
+				continue;
+			h_mem = h_all;
+			if (uf_plan.isolated & UF_PBIT(h_t)) {
+				h_mem &= ~h_iso;
+				h_mem |= (uint16_t)1 << h_l;
+			}
+			port_isolate(h_l, h_mem);
+		}
+	}
+
+	for (h_t = 0; h_t < UF_NPORTS; h_t++) {
+		h_l = log_port(h_t + 1);
+		if (h_l == 0xff)
+			continue;
+		RATE_B[0] = uf_plan.egress[h_t][2];
+		RATE_B[1] = uf_plan.egress[h_t][1];
+		RATE_B[2] = uf_plan.egress[h_t][0];
+		RATE_B[3] = 0;
+		h_k = RATE_B[0] | RATE_B[1] | RATE_B[2];	/* a limit is set */
+		h_chg = 0;
+		if (h_first) {
+			if (h_k)
+				h_chg = 1;
+		} else if (memcmp(uf_plan.egress[h_t], uf_live.egress[h_t], 3)) {
+			h_chg = 1;
+		}
+		if (h_chg) {
+			if (h_k)
+				bandwidth_egress_set(h_l, h_rate);
+			else
+				bandwidth_egress_disable(h_l);
+		}
+		/* UniFi's multicast limit covers the groups IGMP snooping knows
+		 * (hardware type 1) and all other multicast (type 3) */
+		for (h_i = 0; h_i < UF_ST_N; h_i++) {
+			h_st = uf_plan.storm[h_t][h_i];
+			h_chg = 0;
+			if (h_first) {
+				if (h_st)
+					h_chg = 1;
+			} else if (h_st != uf_live.storm[h_t][h_i]) {
+				h_chg = 1;
+			}
+			if (!h_chg)
+				continue;
+			h_k = h_i;
+			storm_apply();
+			if (h_i == UF_ST_MCAST) {
+				h_st = uf_plan.storm[h_t][h_i];	/* storm_apply() changes it */
+				h_k = 3;
+				storm_apply();
+			}
+		}
+	}
+}
+
 uint8_t uh_apply(void) __banked
 {
 	__xdata uint8_t i;
@@ -689,6 +802,7 @@ uint8_t uh_apply(void) __banked
 		}
 	}
 	apply_misc();
+	apply_limits();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
 	for (i = 0; i < UF_POE_PORTS; i++) {

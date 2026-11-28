@@ -158,11 +158,11 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.nv, 1);
 	/* ports outside the shape are ignored, unknown port keys are recorded */
 	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.vlan.1.port.17.mode=tagged\n"
-		     "switch.port.17.pvid=5\nswitch.port.2.isolation=enabled\nswitch.port.2.foo=1\n"
+		     "switch.port.17.pvid=5\nswitch.port.2.dot1x=enabled\nswitch.port.2.foo=1\n"
 		     "switch.something_new=1\nunrelated.key=1\n# comment\n\n"), 0);
 	CHECK_EQ(uf_plan.member[0], UF_PALL);
 	CHECK_EQ(uf_sys.n_unknown, 2);
-	CHECK_STR(uf_sys.unknown[0], "switch.port.2.isolation");
+	CHECK_STR(uf_sys.unknown[0], "switch.port.2.dot1x");
 #if UF_POE_PORTS
 	/* PoE off on port 2 as the controller sends it, a powering mode on port 3,
 	 * "off" on port 4, nothing said about the rest */
@@ -216,7 +216,32 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.link[4], UF_LK_AUTO);	/* speed without autoneg=disabled */
 	CHECK_EQ(uf_plan.link[1], UF_LK_AUTO);	/* 2.5G cannot be forced */
 	CHECK_EQ(uf_sys.n_unknown, 0);
+	/* isolation, egress limit and storm control, as Network 10.6.109 sends them */
+	CHECK_EQ(sys("switch.port.3.isolation=enabled\nswitch.port.5.isolation=enabled\n"
+		     "switch.port.3.egress_rate_limit_kbps=10000\nswitch.port.4.egress_rate_limit_kbps=2500000\n"
+		     "switch.port.3.stormctrl.status=enabled\nswitch.port.3.stormctrl.type=rate\n"
+		     "switch.port.3.stormctrl.ucast=300\nswitch.port.3.stormctrl.mcast=0\nswitch.port.3.stormctrl.bcast=100\n"
+		     "switch.port.4.stormctrl.status=enabled\nswitch.port.4.stormctrl.type=rate\n"
+		     "switch.port.4.stormctrl.bcast=32767\nswitch.port.4.stormctrl.mcast=32768\nswitch.port.4.stormctrl.ucast=14880000\n"
+		     "switch.port.5.stormctrl.status=enabled\nswitch.port.5.stormctrl.type=level\nswitch.port.5.stormctrl.bcast=50\n"
+		     "switch.port.2.stormctrl.type=rate\nswitch.port.2.stormctrl.bcast=50\n"), 0);
+	CHECK_EQ(uf_plan.isolated, 0x14);
+	CHECK(!memcmp(uf_plan.egress[2], "\x00\x27\x10", 3));
+	CHECK(!memcmp(uf_plan.egress[3], "\x26\x25\xa0", 3));
+	CHECK(!memcmp(uf_plan.egress[0], "\x00\x00\x00", 3));
+	CHECK_EQ(uf_plan.storm[2][UF_ST_BCAST], 100);
+	CHECK_EQ(uf_plan.storm[2][UF_ST_MCAST], 1);		/* 0 packets: the lowest limit */
+	CHECK_EQ(uf_plan.storm[2][UF_ST_UCAST], 300);
+	CHECK_EQ(uf_plan.storm[3][UF_ST_BCAST], 0x7fff);
+	CHECK_EQ(uf_plan.storm[3][UF_ST_MCAST], UF_ST_BIG | 512);	/* 32768 / 64 */
+	CHECK_EQ(uf_plan.storm[3][UF_ST_UCAST], UF_ST_BIG | 0x7fff);	/* past what fits */
+	CHECK_EQ(uf_plan.storm[4][UF_ST_BCAST], 0);		/* a percentage: not supported */
+	CHECK_EQ(uf_plan.storm[1][UF_ST_BCAST], 0);		/* not enabled */
+	CHECK_EQ(uf_sys.n_unknown, 0);
+	CHECK_EQ(sys("switch.port.3.egress_rate_limit_kbps=fast\n"), UF_CE_VALUE);
 	/* defaults when the controller says nothing */
+	CHECK_EQ(sys("switch.port.3.name=x\n"), 0);
+	CHECK_EQ(uf_plan.isolated, 0);
 	CHECK_EQ(uf_plan.m.jumbo, 0);
 	CHECK_EQ(uf_plan.m.stp, UF_STP_UNSET);
 	CHECK_EQ(uf_plan.m.syslog_on, 0);

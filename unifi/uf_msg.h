@@ -38,8 +38,11 @@ struct uf_tport {
  * Without a bit the controller leaves that part out, whatever is set in its UI.
  * Only what the firmware applies is claimed.
  */
+#define UF_CAP_ISOLATION	0x04
+#define UF_CAP_STORM	0x08
+#define UF_CAP_EGRESS	0x20
 #define UF_CAP_STP	0x40
-#define UF_FEATURE_CAPS	UF_CAP_STP
+#define UF_FEATURE_CAPS	(UF_CAP_ISOLATION | UF_CAP_STORM | UF_CAP_EGRESS | UF_CAP_STP)
 
 /* LLDP neighbours reported to the controller, at most one per UniFi port */
 #define UF_LLDP_MAX	8
