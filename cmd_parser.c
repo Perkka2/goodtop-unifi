@@ -1861,7 +1861,7 @@ void print_gpio_status(void) {
 
 // Show software version
 void print_sw_version(void) __banked {
-	print_string("Software version: " VERSION_SW);
+	print_string("Software version: " VERSION_NAME);
 	print_string("\nBuild date: " BUILD_DATE);
 	print_string("\nCompiler: SDCC " STR(__SDCC_VERSION_MAJOR) "." STR(__SDCC_VERSION_MINOR) "." STR(__SDCC_VERSION_PATCH) " #" STR(__SDCC_REVISION));
 	print_string("\nToolchain: " SDCC_TOOLCHAIN);

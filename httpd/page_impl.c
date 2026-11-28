@@ -239,7 +239,7 @@ void send_basic_info(void)
 			char_to_html(*hp++);
 	}
 	str_code_to_html("\","JSONQUOTE("sw_ver") ":\"");
-	str_code_to_html(VERSION_SW);
+	str_code_to_html(VERSION_NAME);
 	str_code_to_html("\"," JSONQUOTE("build_date") ":\"");
 	str_code_to_html(BUILD_DATE);
 	str_code_to_html("\"," JSONQUOTE("uptime") ":\"0x");

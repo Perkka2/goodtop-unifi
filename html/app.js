@@ -3058,7 +3058,8 @@ function renderInfo() {
             localStorage.setItem("rtl_host", S.info.hostname);
         } catch (e) {}
     }
-    if (S.info.sw_ver) $("fver").textContent = "RTLPlayground " + S.info.sw_ver;
+    // A plain version is RTLPlayground's; anything else names the firmware itself
+    if (S.info.sw_ver) $("fver").textContent = (/^v\d/.test(S.info.sw_ver) ? "RTLPlayground " : "") + S.info.sw_ver;
 }
 
 function pollInfo() {

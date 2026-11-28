@@ -189,6 +189,14 @@ else
 endif
 
 VERSION_EXTENSION = v$(VERSION)-$(GIT_VERSION)
+VERSION_NAME = $(VERSION_EXTENSION)
+# A UniFi build is goodtop-unifi with a version of its own. The web interface
+# and the "version" command show the name, the board and that version.
+GT_VERSION = 1.0.0
+ifneq ($(UNIFI_MODEL),)
+	VERSION_EXTENSION = v$(GT_VERSION)-$(GIT_VERSION)
+	VERSION_NAME = goodtop-unifi $(MACHINE_PCB_NAME) $(VERSION_EXTENSION)
+endif
 FILENAME_EXTENSION = $(VERSION_EXTENSION)-$(MACHINE)
 
 # Path and file name of the final image. BUILDDIR still holds the intermediate
@@ -373,6 +381,7 @@ html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
 $(VERSION_HEADER): FORCE
 	@printf '%s\n' "#ifndef VERSION_H" "#define VERSION_H" \
 		"#define VERSION_SW \"$(VERSION_EXTENSION)\"" \
+		"#define VERSION_NAME \"$(VERSION_NAME)\"" \
 		"#define BUILD_DATE \"$(BUILD_DATE)\"" \
 		"#define SDCC_TOOLCHAIN \"$(SDCC_BANNER)\"" \
 		"#endif" > $(VERSION_HEADER).tmp
