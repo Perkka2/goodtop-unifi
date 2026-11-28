@@ -84,6 +84,7 @@ unifi off | on                         stop / resume informing; "unifi off" in t
 unifi forget                           drop the adoption and reset the reported ports
 unifi discovery on|off                 UDP discovery broadcasts (default off, see below)
 unifi budget 120                       PoE shapes: watts reported as total_max_power (0 = not reported)
+unifi locate on|off                    flash all LEDs, as the controller's Locate does
 ```
 
 Adopt the device in the controller. `set-inform` over SSH is not supported.
@@ -104,7 +105,18 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
 - The applied configuration and its cfgversion are stored in flash and applied at boot, as a
   UniFi device does; the controller does not re-provision a rebooted device.
 - Forget/remove from the controller resets the reported ports to VLAN 1 untagged.
-- Telemetry: link, speed and packet/error counters per port.
+- Forced link (`switch.port.N.autoneg=disabled` with `.speed` 10, 100 or 1000 and `.duplex`),
+  reported back as `autoneg` false.
+- `switch.jumboframes`: the frame length limit of every reported port, 1536 or 16383 bytes.
+- Spanning tree: `switch.stp.version` (rstp, stp, disabled), `switch.stp.priority` and
+  `switch.port.N.stp.port_mode`. The controller only sends these because the inform carries
+  `switch_caps.feature_caps` with the spanning tree bit; the other bits are listed in `uf_msg.h`.
+- `syslog.remote.*`, `ntpclient.1.server` (first server only) and `system.timezone` (POSIX TZ:
+  the offset, and the EU or US daylight saving rule) set the firmware's syslog and NTP clients.
+  Only a change reaches them, so the startup configuration's own settings stay until then.
+- Controller commands, all only from GCM-authenticated responses: `reboot`, `set-locate` and
+  `unset-locate` (all LED outputs toggled twice a second), `power-cycle` (PoE off for 3 s).
+- Telemetry: link, speed and packet/error counters per port, and the chip temperature.
 - With `USWED37` and a PoE driver: PoE state, class, voltage, current and power per port.
 
 ## Firmware upgrades
@@ -119,7 +131,7 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 - Configuration is only applied from responses whose GCM tag verified.
 - The uplink guard refuses configurations that would disable the uplink or take the untagged
   management VLAN off it. Only management VLAN 1 is supported.
-- Controller commands are logged and ignored; firmware upgrades are handled as described above.
+- Other controller commands are logged and ignored; firmware upgrades are handled as described above.
 - Adoption state uses two flash sectors (0x180000, 0x181000) with CRC and sequence numbers; a
   sector holding data that is not the agent's is never erased.
 - GCM nonces are a stored epoch (written before the first GCM message of each boot) plus a counter.
@@ -137,7 +149,10 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
   use the 32-bit division helpers.
 - GCM takes 1.6-1.9 s per message on the 8051 (bit-serial GHASH); the management plane waits,
   forwarding does not.
-- Responses larger than 8 KiB are rejected (largest seen: about 2.6 KiB).
+- Responses larger than 8 KiB are rejected (largest seen: about 3 KiB; each claimed capability
+  bit adds lines for every port).
+- Flow control, isolation, rate limit, storm control, aggregation, mirroring and IGMP snooping
+  from the controller are not applied.
 
 ## Flash backup without a programmer
 

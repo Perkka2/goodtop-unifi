@@ -49,7 +49,19 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
+| Restart from UniFi | Not tested |
+| Locate from UniFi (the LEDs flash) | Not tested |
+| PoE power cycle of a port from UniFi | Not tested |
+| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | Not tested |
+| Temperature in UniFi | Not tested |
+| Jumbo frames from the global switch settings | Not tested |
+| Spanning tree (RSTP, STP or off, priority, and off for one port) | Not tested |
+| Remote syslog server from UniFi | Not tested |
+| Time server and time zone from UniFi | Not tested |
 | Management VLAN other than 1 | Not available |
+
+"Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
+simulated switch and a UniFi Network 10.6.109 controller. It was not tested on the hardware.
 
 ## The hardware
 
@@ -81,6 +93,30 @@ The UniFi model has 10 ports. This switch has 9 ports.
 The switch accepts settings for port 9. These settings have no effect.
 
 The SFP+ port has no copper PHY. The "disable port" setting has no effect on the SFP+ port.
+
+## Settings from UniFi
+
+The switch applies these settings from the controller:
+
+| UniFi setting | Effect on the switch |
+|---|---|
+| Port: link speed | 10, 100 or 1000 Mbit/s with full or half duplex. "Autonegotiate" permits all speeds. UniFi does not permit a fixed 2.5 Gbit/s. |
+| Port: spanning tree off | The port does not take part in the spanning tree. |
+| Global switch settings: jumbo frames | Off: the largest frame is 1536 bytes. On: the largest frame is 16383 bytes. |
+| Global switch settings: spanning tree | RSTP, STP or off. The priority of the switch is set for each device. |
+| Remote syslog server | The switch sends its log to this address and port. |
+| Time server (NTP) | The switch uses the first server. The time zone of the site is also used. |
+
+UniFi has spanning tree (RSTP) on by default. Thus an adopted switch operates with RSTP.
+
+The switch uses the UniFi value only when the controller changes it. A syslog or time server from the startup
+configuration stays in use until the controller sets a different one.
+
+These buttons in UniFi operate: **Restart**, **Locate** and **Power cycle** (for a PoE port that supplies power).
+**Locate** makes all LEDs flash. `unifi locate on` and `unifi locate off` in the console do the same.
+
+Other UniFi settings have no effect. Examples are flow control, port isolation, rate limits, storm control,
+link aggregation, port mirroring, IGMP snooping, DHCP guarding and 802.1X.
 
 ## PoE
 
@@ -274,6 +310,7 @@ Enter these commands in **System > Console** of the web interface.
 | Command | Function |
 |---|---|
 | `unifi status` | Shows the state of the UniFi agent and the last errors. |
+| `unifi locate <on\|off>` | Makes all LEDs flash, or stops this. |
 | `poe show` | Shows the PoE state, voltage and current of each port. |
 | `poe port <1-8> <on\|off>` | Sets PoE on or off for one port. |
 | `poe global <on\|off>` | Sets PoE on or off for all ports. |
