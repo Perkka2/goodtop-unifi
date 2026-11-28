@@ -28,6 +28,19 @@ struct uf_tport {
 #endif
 };
 
+/*
+ * switch_caps.feature_caps bits, found by setting one at a time against
+ * Network 10.6.109 and reading what the controller then adds to system_cfg:
+ *   0x02 802.1X          0x04 port isolation    0x08 storm control
+ *   0x10 LLDP-MED        0x20 egress rate limit 0x40 spanning tree
+ *   0x80 DHCP snooping   0x200 port security    0x100000 keepalive
+ *   0x800000 QoS
+ * Without a bit the controller leaves that part out, whatever is set in its UI.
+ * Only what the firmware applies is claimed.
+ */
+#define UF_CAP_STP	0x40
+#define UF_FEATURE_CAPS	UF_CAP_STP
+
 /* LLDP neighbours reported to the controller, at most one per UniFi port */
 #define UF_LLDP_MAX	8
 #define UF_LLDP_ID_LEN	13	/* port ID text, NUL terminated */
@@ -46,6 +59,11 @@ struct uf_tele {
 	uint8_t mem;		/* percent of the external RAM the firmware uses */
 	uint16_t mem_total;	/* bytes */
 	uint16_t mem_used;
+	uint8_t temp;		/* degrees Celsius, 0 = not reported */
+	/* Per port: speed and duplex are set by the controller, no autonegotiation.
+	 * Kept out of uf_tport: its size decides how much internal RAM SDCC
+	 * needs for the port loop, and there is none to spare. */
+	uint8_t forced[UF_NPORTS];
 #if UF_POE_PORTS
 	uint16_t poe_budget;	/* watts the power supply has for PoE, 0 = not reported */
 #endif

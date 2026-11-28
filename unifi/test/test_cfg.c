@@ -206,6 +206,63 @@ static void system_cfg_cases(void)
 	CHECK_EQ(strlen(uf_plan.name[1]), UF_NAME_LEN - 1);
 	CHECK(!strchr(uf_plan.name[1], '"') && !strchr(uf_plan.name[1], '\\'));
 	CHECK_EQ(uf_plan.has_name, 0x02);
+	/* forced link: autoneg off and a speed; the order of the lines is free */
+	CHECK_EQ(sys("switch.port.3.speed=1000\nswitch.port.3.autoneg=disabled\nswitch.port.3.duplex=enabled\n"
+		     "switch.port.4.autoneg=disabled\nswitch.port.4.duplex=disabled\nswitch.port.4.speed=100\n"
+		     "switch.port.5.speed=10\nswitch.port.5.duplex=enabled\n"
+		     "switch.port.2.autoneg=disabled\nswitch.port.2.speed=2500\n"), 0);
+	CHECK_EQ(uf_plan.link[2], UF_LK_1000 | UF_LK_FULL);
+	CHECK_EQ(uf_plan.link[3], UF_LK_100);
+	CHECK_EQ(uf_plan.link[4], UF_LK_AUTO);	/* speed without autoneg=disabled */
+	CHECK_EQ(uf_plan.link[1], UF_LK_AUTO);	/* 2.5G cannot be forced */
+	CHECK_EQ(uf_sys.n_unknown, 0);
+	/* defaults when the controller says nothing */
+	CHECK_EQ(uf_plan.m.jumbo, 0);
+	CHECK_EQ(uf_plan.m.stp, UF_STP_UNSET);
+	CHECK_EQ(uf_plan.m.syslog_on, 0);
+	CHECK_EQ(uf_plan.m.ntp[0], 0);
+	CHECK_EQ(uf_plan.m.has_tz, 0);
+	/* global settings, as Network 10.6.109 sends them */
+	CHECK_EQ(sys("system.timezone=CET-1CEST,M3.5.0,M10.5.0/3\n"
+		     "switch.jumboframes=enabled\nswitch.mtu=9216\n"
+		     "switch.stp.version=stp\nswitch.stp.priority=4096\nswitch.stp.status=enabled\n"
+		     "syslog.status=enabled\nsyslog.level=7\nsyslog.remote.ip=192.168.9.50\nsyslog.remote.port=5514\n"
+		     "syslog.remote.status=enabled\n"
+		     "ntpclient.status=enabled\nntpclient.1.status=enabled\nntpclient.1.server=0.ubnt.pool.ntp.org\n"
+		     "ntpclient.2.status=enabled\nntpclient.2.server=1.ubnt.pool.ntp.org\n"), 0);
+	CHECK_EQ(uf_plan.m.jumbo, 1);
+	CHECK_EQ(uf_plan.m.stp, UF_STP_STP);
+	CHECK_EQ(uf_plan.stp_off, 0);
+	CHECK_EQ(uf_plan.m.stp_prio, 0x10);
+	CHECK_EQ(uf_plan.m.syslog_on, 1);
+	CHECK(!memcmp(uf_plan.m.syslog_ip, "\xc0\xa8\x09\x32", 4));
+	CHECK_EQ(uf_plan.m.syslog_port, 5514);
+	CHECK_STR(uf_plan.m.ntp, "0.ubnt.pool.ntp.org");
+	CHECK_EQ(uf_plan.m.has_tz, 1);
+	CHECK_EQ(uf_plan.m.tz_min, 60);
+	CHECK_EQ(uf_plan.m.tz_dst, 1);
+	/* spanning tree off, time zones west of Greenwich and with minutes, no usable server */
+	CHECK_EQ(sys("switch.stp.version=disabled\nswitch.stp.status=disabled\nswitch.stp.priority=1000\n"
+		     "switch.port.1.stp.port_mode=enabled\nswitch.port.3.stp.port_mode=disabled\n"
+		     "system.timezone=EST5EDT,M3.2.0,M11.1.0\n"
+		     "syslog.remote.status=enabled\nsyslog.remote.ip=192.168.9\n"
+		     "ntpclient.1.server=bad name\n"), 0);
+	CHECK_EQ(uf_plan.m.stp, UF_STP_OFF);
+	CHECK_EQ(uf_plan.stp_off, 0x04);
+	CHECK_EQ(uf_sys.n_unknown, 0);
+	CHECK_EQ(uf_plan.m.stp_prio, 0x80);	/* not a multiple of 4096: default kept */
+	CHECK_EQ(uf_plan.m.tz_min, -300);
+	CHECK_EQ(uf_plan.m.tz_dst, 2);
+	CHECK_EQ(uf_plan.m.syslog_on, 0);	/* no usable address */
+	CHECK_EQ(uf_plan.m.ntp[0], 0);
+	CHECK_EQ(sys("system.timezone=<+0530>-5:30\nntpclient.1.server=10.0.0.1\nntpclient.1.status=disabled\n"), 0);
+	CHECK_EQ(uf_plan.m.tz_min, 330);
+	CHECK_EQ(uf_plan.m.tz_dst, 0);
+	CHECK_EQ(uf_plan.m.ntp[0], 0);		/* server switched off */
+	CHECK_EQ(sys("system.timezone=UTC0\nntpclient.1.server=a-very-long-server-name-that-does-not-fit.example.org\n"), 0);
+	CHECK_EQ(uf_plan.m.has_tz, 1);
+	CHECK_EQ(uf_plan.m.tz_min, 0);
+	CHECK_EQ(uf_plan.m.ntp[0], 0);
 }
 
 static void mgmt_cases(void)

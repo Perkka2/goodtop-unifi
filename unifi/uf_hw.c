@@ -36,6 +36,12 @@
 #include "uf_http.h"
 #include "uf_glue.h"
 #include "rtl837x_lldp.h"
+#include "rtl837x_stp.h"
+#include "syslog.h"
+#include "ntp.h"
+#if UF_POE_PORTS && defined(POE_PRESENT)
+#include "poe/poe.h"
+#endif
 
 #if LLDP_NB_PORT_ID_LENGTH + 1 < UF_LLDP_ID_LEN
 #error "UF_LLDP_ID_LEN is longer than the LLDP neighbour's port ID"
@@ -250,6 +256,10 @@ static void tele_sys(void)
 {
 	static __xdata uint16_t last, win, busy, step;
 
+	/* Chip temperature in 1/128 degree, signed */
+	reg_read_m(RTL837X_TM_RESULT);
+	uf_tele.temp = (sfr_data[2] & 0x80) ? 0 : (uint8_t)((sfr_data[2] << 1) | (sfr_data[3] >> 7));
+
 	uf_tele.mem_total = XRAM_SIZE;
 	uf_tele.mem_used = xseg_len() + xiseg_len();
 	for (uf_tele.mem = 0, win = uf_tele.mem_used; win >= XRAM_SIZE / 100; win -= XRAM_SIZE / 100)
@@ -341,6 +351,7 @@ void uh_telemetry(void) __banked
 			t->up = 0;
 			t->speed = 0;
 			t->full_duplex = 0;
+			uf_tele.forced[h_i] = 0;
 			memset(t->tx_pkts, 0, 8);
 			memset(t->rx_pkts, 0, 8);
 			memset(t->tx_bytes, 0, 8);
@@ -359,8 +370,15 @@ void uh_telemetry(void) __banked
 		case 6: t->speed = 5000; break;
 		default: t->speed = 0; break;
 		}
-		/* 1G and above are full duplex only; 10/100 duplex is not read yet */
+		/* 1G and above are full duplex only; 10/100 duplex is not read, so
+		 * for a forced link the setting is reported */
+		uf_tele.forced[h_i] = 0;
 		t->full_duplex = t->up;
+		if (uf_live.nv != 0xff && uf_live.link[h_i] != UF_LK_AUTO) {
+			uf_tele.forced[h_i] = 1;
+			if (!(uf_live.link[h_i] & UF_LK_FULL))
+				t->full_duplex = 0;
+		}
 		STAT_GET(STAT_COUNTER_TX_PKTS, h_l);
 		stat_be64(t->tx_pkts);
 		STAT_GET(STAT_COUNTER_RX_PKTS, h_l);
@@ -476,6 +494,127 @@ static uint8_t in_plan(void)
 	return 0;
 }
 
+/* Largest frame without jumbo frames: 1518 bytes and room for two VLAN tags and more */
+#define FRAME_STD	1536
+#define FRAME_MAX	0x3fff
+/* The frame length register, laid out as the "mtu" command writes it */
+#define LEN_B0(l)	(((l) >> 10) & 0xf)
+#define LEN_B1(l)	(((l) >> 2) & 0xff)
+#define LEN_B2(l)	((((l) & 0x3) << 6) | (((l) >> 8) & 0x3f))
+#define LEN_B3(l)	((l) & 0xff)
+
+static __xdata uint8_t h_want, h_have, h_chg;
+
+/* Settings that are not per VLAN or port. Only changes reach the hardware, so
+ * what the startup configuration set up stays until the controller differs. */
+static void apply_misc(void)
+{
+	static __xdata uint8_t first;
+
+	first = uf_live.nv == 0xff;
+	h_chg = first;
+	if (uf_plan.m.jumbo != uf_live.m.jumbo)
+		h_chg = 1;
+	if (h_chg) {
+		for (h_i = 0; h_i < UF_NPORTS; h_i++) {
+			h_l = log_port(h_i + 1);
+			if (h_l == 0xff)
+				continue;
+			if (uf_plan.m.jumbo) {
+				sfr_data[0] = LEN_B0(FRAME_MAX);
+				sfr_data[1] = LEN_B1(FRAME_MAX);
+				sfr_data[2] = LEN_B2(FRAME_MAX);
+				sfr_data[3] = LEN_B3(FRAME_MAX);
+			} else {
+				sfr_data[0] = LEN_B0(FRAME_STD);
+				sfr_data[1] = LEN_B1(FRAME_STD);
+				sfr_data[2] = LEN_B2(FRAME_STD);
+				sfr_data[3] = LEN_B3(FRAME_STD);
+			}
+			reg_write_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t)h_l << 8));
+		}
+	}
+	h_chg = first;
+	if (uf_plan.m.stp != uf_live.m.stp)
+		h_chg = 1;
+	if (uf_plan.m.stp_prio != uf_live.m.stp_prio)
+		h_chg = 1;
+	if (uf_plan.m.stp == UF_STP_UNSET)
+		h_chg = 0;
+	if (h_chg) {
+		if (uf_plan.m.stp == UF_STP_OFF) {
+			if (stp_enabled) {
+				stp_off();
+				stp_enabled = 0;
+			}
+		} else {
+			stp_rstp = 0;
+			if (uf_plan.m.stp == UF_STP_RSTP)
+				stp_rstp = 1;
+			stp_prio = uf_plan.m.stp_prio;
+			if (stp_enabled) {
+				stp_prio_apply();
+			} else {
+				stp_enabled = 1;
+				stp_setup();
+			}
+		}
+	}
+	/* Ports taken out of the spanning tree forward as if it were off */
+	for (h_i = 0; h_i < UF_NPORTS; h_i++) {
+		h_l = log_port(h_i + 1);
+		if (h_l == 0xff)
+			continue;
+		h_want = (uf_plan.stp_off & UF_PBIT(h_i)) ? 0 : STP_PF_ENABLED;
+		if ((stp_pflags[h_l] & STP_PF_ENABLED) == h_want)
+			continue;
+		if (first && h_want)
+			continue;	/* off by the startup configuration: not ours to turn on */
+		stp_pflags[h_l] ^= STP_PF_ENABLED;
+		stp_pflags[h_l] &= ~STP_PF_TRIPPED;
+		if (stp_enabled)
+			stp_port_admin(h_l);
+	}
+	if (uf_plan.m.syslog_on) {
+		h_chg = first;
+		if (!uf_live.m.syslog_on)
+			h_chg = 1;
+		if (memcmp(uf_plan.m.syslog_ip, uf_live.m.syslog_ip, 4))
+			h_chg = 1;
+		if (uf_plan.m.syslog_port != uf_live.m.syslog_port)
+			h_chg = 1;
+		if (h_chg) {
+			if (syslog_state.enabled)
+				syslog_stop();
+			memcpy(syslog_state.server_ip, uf_plan.m.syslog_ip, 4);
+			syslog_state.server_port = uf_plan.m.syslog_port;
+			syslog_start();
+		}
+	} else if (!first) {
+		if (uf_live.m.syslog_on)
+			syslog_stop();
+	}
+	if (uf_plan.m.has_tz) {
+		ntp_state.offset = uf_plan.m.tz_min;
+		ntp_state.dst = uf_plan.m.tz_dst;
+	}
+	if (uf_plan.m.ntp[0]) {
+		for (h_i = 0; uf_plan.m.ntp[h_i] && uf_plan.m.ntp[h_i] == uf_live.m.ntp[h_i]; h_i++)
+			;
+		h_chg = first;
+		if (uf_plan.m.ntp[h_i] != uf_live.m.ntp[h_i])
+			h_chg = 1;
+		if (h_chg) {
+			memcpy(ntp_state.server, uf_plan.m.ntp, UF_NTP_LEN);
+			ntp_state.server[UF_NTP_LEN - 1] = 0;
+			ntp_start();
+		}
+	} else if (!first) {
+		if (uf_live.m.ntp[0])
+			ntp_stop();
+	}
+}
+
 uint8_t uh_apply(void) __banked
 {
 	__xdata uint8_t i;
@@ -519,13 +658,37 @@ uint8_t uh_apply(void) __banked
 		if (machine.is_sfp[h_l])
 			continue;
 		/* Only touch the PHY on a change: forcing autoneg again drops the link */
-		if ((uf_plan.enable & bit) != (uf_live.nv == 0xff ? bit : (uf_live.enable & bit))) {
+		h_want = uf_plan.link[i];
+		if (!(uf_plan.enable & bit))
+			h_want = PHY_OFF;
+		h_have = UF_LK_AUTO;
+		if (uf_live.nv != 0xff) {
+			h_have = uf_live.link[i];
+			if (!(uf_live.enable & bit))
+				h_have = PHY_OFF;
+		}
+		if (h_want != h_have) {
 			phy_settings.port = h_l;
 			phy_settings.duplex = PHY_DUPLEX_BOTH;
-			phy_settings.speed = (uf_plan.enable & bit) ? PHY_SPEED_AUTO : PHY_OFF;
+			if (h_want == PHY_OFF) {
+				phy_settings.speed = PHY_OFF;
+			} else if (h_want == UF_LK_AUTO) {
+				phy_settings.speed = PHY_SPEED_AUTO;
+			} else {
+				phy_settings.duplex = PHY_DUPLEX_HALF;
+				if (h_want & UF_LK_FULL)
+					phy_settings.duplex = PHY_DUPLEX_FULL;
+				h_want &= ~UF_LK_FULL;
+				phy_settings.speed = PHY_SPEED_1G;
+				if (h_want == UF_LK_10)
+					phy_settings.speed = PHY_SPEED_10M;
+				else if (h_want == UF_LK_100)
+					phy_settings.speed = PHY_SPEED_100M;
+			}
 			phy_set_speed();
 		}
 	}
+	apply_misc();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
 	for (i = 0; i < UF_POE_PORTS; i++) {

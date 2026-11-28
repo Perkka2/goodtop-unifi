@@ -112,6 +112,7 @@ void uh_telemetry(void)
 	uf_tele.mem = 85;
 	uf_tele.mem_total = 49151;
 	uf_tele.mem_used = 41709;
+	uf_tele.temp = 41;
 	uf_tele.lldp[0].port = 1;
 	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);
 	strcpy(uf_tele.lldp[0].id, "Port 7");
@@ -126,6 +127,7 @@ void uh_telemetry(void)
 		p->up = (i == 0 || i == 2);
 		p->speed = i == 0 ? 2500 : 1000;
 		p->full_duplex = 1;
+		uf_tele.forced[i] = i == 4;
 		p->rx_pkts[7] = (uint8_t)(10 + i);
 		p->rx_bytes[6] = 0x01;	/* 256 + i */
 		p->rx_bytes[7] = (uint8_t)i;

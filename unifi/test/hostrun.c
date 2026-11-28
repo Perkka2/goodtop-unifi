@@ -65,6 +65,7 @@ void uh_telemetry(void)
 		uf_tele.p[i].up = i == 0;
 		uf_tele.p[i].speed = i == 0 ? 1000 : 0;
 		uf_tele.p[i].full_duplex = 1;
+		uf_tele.forced[i] = uf_live.link[i] != 0;
 	}
 }
 void uh_reboot(void) { printf("[%4u] reboot\n", uh_uptime()); }
@@ -87,7 +88,11 @@ uint8_t uh_apply(void)
 	for (int i = 0; i < uf_plan.nv; i++)
 		printf("        vid %u member %02x tagged %02x\n", uf_plan.vid[i], uf_plan.member[i], uf_plan.tagged[i]);
 	for (int i = 0; i < UF_NPORTS; i++)
-		printf("        port %d pvid %u\n", i + 1, uf_plan.pvid[i]);
+		printf("        port %d pvid %u link %02x\n", i + 1, uf_plan.pvid[i], uf_plan.link[i]);
+	printf("        stp off ports %03x\n", uf_plan.stp_off);
+	printf("        jumbo %u stp %u prio %u syslog %u %u.%u.%u.%u:%u ntp \"%s\" tz %d dst %u\n", uf_plan.m.jumbo, uf_plan.m.stp,
+	       uf_plan.m.stp_prio << 8, uf_plan.m.syslog_on, uf_plan.m.syslog_ip[0], uf_plan.m.syslog_ip[1], uf_plan.m.syslog_ip[2],
+	       uf_plan.m.syslog_ip[3], uf_plan.m.syslog_port, uf_plan.m.ntp, uf_plan.m.has_tz ? uf_plan.m.tz_min : 0, uf_plan.m.tz_dst);
 	return 0;
 }
 uint8_t uh_tcp_open(const uint8_t *ip, uint16_t port)

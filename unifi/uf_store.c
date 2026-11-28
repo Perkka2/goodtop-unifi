@@ -10,6 +10,7 @@
  *   96 plan: struct uf_plan as the firmware lays it out (plan size bytes)
  *   UF_REC_LEN - 4: CRC-32 of everything before it
  */
+#include <stddef.h>
 #include "uf_store.h"
 #include "uf_hw.h"
 
@@ -21,6 +22,9 @@
 #define REC_VERSION	2
 #define PLAN_OFF	96
 #define CRC_OFF		(UF_REC_LEN - 4)
+/* Plan of the builds before forced links and the global settings: the same
+ * layout up to there, so it is kept across a firmware update */
+#define PLAN_LEN_1	offsetof(struct uf_plan, link)
 #define SCAN_CHUNK	256
 
 UF_X struct uf_state uf_state;
@@ -113,6 +117,8 @@ static uint8_t valid(UF_X const uint8_t * UF_X r)
 		&& uf_crc32(r, CRC_OFF) == get32(r + CRC_OFF);
 }
 
+static UF_X uint16_t s_len;
+
 /* Fills uf_state from a record. Returns 0 when the record is not valid */
 uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 {
@@ -128,11 +134,16 @@ uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 	uf_state.cfgversion[UF_CFGVER_LEN - 1] = 0;
 	uf_memcpy((UF_X uint8_t *)uf_state.fwver, r + 76, UF_FWVER_LEN);
 	uf_state.fwver[UF_FWVER_LEN - 1] = 0;
-	/* A plan laid out by a different build is dropped, not misread */
-	if ((uf_state.flags & UF_SF_PLAN) && (((uint16_t)r[6] << 8) | r[7]) == sizeof(uf_plan))
+	/* A plan laid out by an unknown build is dropped, not misread */
+	s_len = ((uint16_t)r[6] << 8) | r[7];
+	if ((uf_state.flags & UF_SF_PLAN) && s_len == sizeof(uf_plan)) {
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, sizeof(uf_plan));
-	else
+	} else if ((uf_state.flags & UF_SF_PLAN) && s_len == PLAN_LEN_1) {
+		uf_plan_default();	/* for what the old plan does not have */
+		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, PLAN_LEN_1);
+	} else {
 		uf_state.flags &= ~UF_SF_PLAN;
+	}
 	return 1;
 }
 

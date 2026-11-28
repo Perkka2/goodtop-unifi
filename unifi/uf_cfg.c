@@ -7,6 +7,14 @@
  *   switch.vlan.<V>.port.<P>.mode=untagged|tagged|exclude
  *   switch.port.<P>.name=..  .opmode=switch  .pvid=<vid>  .status=disabled
  *   switch.port.<P>.poe=auto|shutdown  (PoE models; Network 10.6.109)
+ *   switch.port.<P>.autoneg=disabled  .speed=10|100|1000  .duplex=enabled|disabled
+ *   switch.jumboframes=enabled|disabled
+ *   switch.stp.version=rstp|stp|disabled  .priority=<n*4096>
+ *   switch.port.<P>.stp.port_mode=enabled|disabled
+ *     (both only when the inform has UF_CAP_STP in switch_caps.feature_caps)
+ *   syslog.remote.ip=<a.b.c.d>  .port=<n>  .status=enabled
+ *   ntpclient.1.server=<name>  .status=enabled
+ *   system.timezone=<POSIX TZ, e.g. CET-1CEST,M3.5.0,M10.5.0/3>
  * (status is only sent for a disabled port; Network 10.6.109)
  * A VLAN's mode is the membership of every port without a port override.
  */
@@ -338,6 +346,14 @@ static void sys_port_line(void)
 		 * value is taken as a powering mode */
 		sp->poe_off = val_is("shutdown") || val_is("off");
 #endif
+	} else if (key_rest_is("autoneg")) {
+		sp->autoneg_off = val_is("disabled");
+	} else if (key_rest_is("speed")) {
+		sp->speed = dec(vs, ve);
+	} else if (key_rest_is("duplex")) {
+		sp->half = val_is("disabled");
+	} else if (key_rest_is("stp.port_mode")) {
+		sp->stp_off = val_is("disabled");
 	} else if (key_rest_is("name")) {
 		for (i = 0; vs + i < ve && i < UF_NAME_LEN - 1; i++) {
 			c = vs[i];
@@ -350,6 +366,138 @@ static void sys_port_line(void)
 	}
 }
 
+/* Dotted IPv4 address in the value; returns 1 when well formed */
+static uint8_t val_ip(UF_X uint8_t * UF_X ip)
+{
+	UF_X const char * UF_X p = vs;
+	UF_X const char * UF_X q;
+	UF_X uint8_t i;
+	UF_X uint16_t v;
+
+	for (i = 0; i < 4; i++) {
+		q = p;
+		while (q < ve && *q >= '0' && *q <= '9')
+			q++;
+		v = dec(p, q);
+		if (v > 255)
+			return 0;
+		ip[i] = (uint8_t)v;
+		if (i < 3) {
+			if (q >= ve || *q != '.')
+				return 0;
+			q++;
+		}
+		p = q;
+	}
+	return p == ve;
+}
+
+/*
+ * POSIX TZ: a name, the hours (and minutes) to add to local time to get UTC,
+ * and optionally a daylight saving name and rule. Only the EU and US rules
+ * are known; any other daylight saving rule is taken as none.
+ */
+static void sys_timezone(void)
+{
+	UF_X const char * UF_X p = vs;
+	UF_X uint8_t neg = 0, h = 0, m = 0, n;
+	UF_X int16_t v;
+
+	if (p < ve && *p == '<') {
+		while (p < ve && *p != '>')
+			p++;
+		p++;
+	} else {
+		while (p < ve && ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z')))
+			p++;
+	}
+	if (p >= ve)
+		return;
+	if (*p == '-' || *p == '+')
+		neg = *p++ == '-';
+	for (n = 0; p < ve && *p >= '0' && *p <= '9' && n < 2; n++)
+		h = (uint8_t)(h * 10 + (*p++ - '0'));
+	if (!n || h > 14)
+		return;
+	if (p + 2 < ve && *p == ':' && p[1] >= '0' && p[1] <= '5' && p[2] >= '0' && p[2] <= '9') {
+		m = (uint8_t)((p[1] - '0') * 10 + (p[2] - '0'));
+		p += 3;
+	}
+	v = (int16_t)h * 60 + m;
+	/* POSIX counts west of Greenwich as positive */
+	uf_sys.m.tz_min = neg ? v : -v;
+	uf_sys.m.tz_dst = 0;
+	for (; p + 6 < ve; p++) {
+		if (p[0] == ',' && p[1] == 'M' && p[2] == '3' && p[3] == '.' && p[5] == '.' && p[6] == '0') {
+			if (p[4] == '5')
+				uf_sys.m.tz_dst = 1;
+			else if (p[4] == '2')
+				uf_sys.m.tz_dst = 2;
+			break;
+		}
+	}
+	uf_sys.m.has_tz = 1;
+}
+
+/* Lines outside "switch.": remote syslog, the time server and the time zone */
+static void sys_other_line(void)
+{
+	UF_X uint16_t v;
+	UF_X uint8_t i;
+	UF_X char c;
+
+	if (!vs)
+		return;
+	if (eat("syslog.remote.")) {
+		if (key_rest_is("ip")) {
+			uf_sys.syslog_has_ip = val_ip(uf_sys.m.syslog_ip);
+		} else if (key_rest_is("port")) {
+			v = dec(vs, ve);
+			if (v && v != 0xffff)
+				uf_sys.m.syslog_port = v;
+		} else if (key_rest_is("status")) {
+			uf_sys.m.syslog_on = val_is("enabled");
+		}
+	} else if (eat("ntpclient.")) {
+		if (key_rest_is("status") || key_rest_is("1.status")) {
+			if (!val_is("enabled"))
+				uf_sys.ntp_off = 1;
+		} else if (key_rest_is("1.server")) {
+			if (ve - vs >= UF_NTP_LEN)
+				return;
+			for (i = 0; vs + i < ve; i++) {
+				c = vs[i];
+				if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-')) {
+					uf_sys.m.ntp[0] = 0;
+					return;
+				}
+				uf_sys.m.ntp[i] = c;
+			}
+			uf_sys.m.ntp[i] = 0;
+		}
+	} else if (key_rest_is("system.timezone")) {
+		sys_timezone();
+	}
+}
+
+static void sys_stp_line(void)
+{
+	UF_X uint16_t v;
+
+	if (key_rest_is("version")) {
+		if (val_is("rstp"))
+			uf_sys.m.stp = UF_STP_RSTP;
+		else if (val_is("stp"))
+			uf_sys.m.stp = UF_STP_STP;
+		else if (val_is("disabled"))
+			uf_sys.m.stp = UF_STP_OFF;
+	} else if (key_rest_is("priority")) {
+		v = dec(vs, ve);
+		if (v <= 61440 && !(v & 0x0fff))
+			uf_sys.m.stp_prio = (uint8_t)(v >> 8);
+	}
+}
+
 uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED
 {
 	UF_X uint16_t v;
@@ -357,11 +505,15 @@ uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED
 	s_line = 0;
 	uf_memset((UF_X uint8_t *)&uf_sys, 0, sizeof(uf_sys));
 	uf_sys.mgmt_vlan = 1;
+	uf_sys.m.syslog_port = 514;
+	uf_sys.m.stp_prio = 0x80;
 	while (s) {
 		s = next_line(s);
 		s_line++;
-		if (!eat("switch."))
+		if (!eat("switch.")) {
+			sys_other_line();
 			continue;
+		}
 		uf_sys.n_switch++;
 		if (!vs) {
 			sys_fail(UF_CE_SYNTAX);
@@ -373,6 +525,10 @@ uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED
 				sys_fail(UF_CE_VALUE);
 			else
 				uf_sys.mgmt_vlan = v;
+		} else if (key_rest_is("jumboframes")) {
+			uf_sys.m.jumbo = val_is("enabled");
+		} else if (eat("stp.")) {
+			sys_stp_line();
 		} else if (eat("vlan.")) {
 			sys_vlan_line();
 		} else if (eat("port.")) {
@@ -438,6 +594,28 @@ uint8_t uf_plan_build(void) UF_BANKED
 		if (uf_sys.p[p_j].poe_off)
 			uf_plan.poe_off |= UF_PBIT(p_j);
 #endif
+	/* A forced link needs autoneg off and a speed below 2.5G; else automatic */
+	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
+		if (!uf_sys.p[p_j].autoneg_off)
+			continue;
+		if (uf_sys.p[p_j].speed == 10)
+			m = UF_LK_10;
+		else if (uf_sys.p[p_j].speed == 100)
+			m = UF_LK_100;
+		else if (uf_sys.p[p_j].speed == 1000)
+			m = UF_LK_1000;
+		else
+			continue;
+		uf_plan.link[p_j] = uf_sys.p[p_j].half ? m : (m | UF_LK_FULL);
+	}
+	for (p_j = 0; p_j < UF_NPORTS; p_j++)
+		if (uf_sys.p[p_j].stp_off)
+			uf_plan.stp_off |= UF_PBIT(p_j);
+	uf_memcpy((UF_X uint8_t *)&uf_plan.m, (UF_X uint8_t *)&uf_sys.m, sizeof(uf_plan.m));
+	if (uf_sys.ntp_off)
+		uf_plan.m.ntp[0] = 0;
+	if (!uf_sys.syslog_has_ip)
+		uf_plan.m.syslog_on = 0;
 	return UF_CE_NONE;
 }
 
@@ -451,6 +629,8 @@ void uf_plan_default(void) UF_BANKED
 	for (p_j = 0; p_j < UF_NPORTS; p_j++)
 		uf_plan.pvid[p_j] = 1;
 	uf_plan.enable = UF_PALL;
+	uf_plan.m.syslog_port = 514;
+	uf_plan.m.stp_prio = 0x80;
 }
 
 uint8_t uf_plan_protect(UF_X uint8_t uplink) UF_BANKED

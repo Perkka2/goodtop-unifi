@@ -256,6 +256,16 @@ static void whole(UF_X uint16_t v)
 }
 #endif
 
+/* Ends a port entry. Not in port_entry(): one more use of its argument there
+ * costs a byte of internal RAM, and there is none to spare. */
+static void autoneg(UF_X uint8_t i)
+{
+	if (uf_tele.forced[i])
+		lit(",\"autoneg\":false");
+	else
+		lit(",\"autoneg\":true");
+}
+
 static void port_entry(UF_X uint8_t i)
 {
 	UF_X struct uf_tport * UF_X p = &uf_tele.p[i];
@@ -274,7 +284,7 @@ static void port_entry(UF_X uint8_t i)
 	key("enable"); bool_(p->enabled);
 	key("up"); bool_(p->up);
 	key("is_uplink"); bool_(uf_self.uplink == i + 1);
-	lit(",\"op_mode\":\"switch\",\"autoneg\":true,\"flowctrl_rx\":false,\"flowctrl_tx\":false");
+	lit(",\"op_mode\":\"switch\",\"flowctrl_rx\":false,\"flowctrl_tx\":false");
 #if UF_PORT_SFP
 	if (i + 1 == UF_PORT_SFP)
 		lit(",\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":[1000,2500,10000]");
@@ -326,7 +336,6 @@ static void port_entry(UF_X uint8_t i)
 	key("tx_packets"); u64(p->tx_pkts);
 	key("rx_errors"); u32(p->rx_err);
 	key("tx_errors"); u32(p->tx_err);
-	put('}');
 }
 
 uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
@@ -357,6 +366,14 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 		key("total_max_power"); u32(uf_tele.poe_budget);
 	}
 #endif
+	/* vlan_caps 7 is what the controller assumes without switch_caps */
+	lit(",\"switch_caps\":{\"feature_caps\":");
+	u32(UF_FEATURE_CAPS);
+	lit(",\"vlan_caps\":7}");
+	if (uf_tele.temp) {
+		lit(",\"has_temperature\":true");
+		key("general_temperature"); u32(uf_tele.temp);
+	}
 	key("state"); u32(uf_self.adopted ? 2 : 1);
 	key("adopted"); bool_(uf_self.adopted);
 	key("default"); bool_(!uf_self.adopted);
@@ -396,6 +413,8 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 		if (i)
 			put(',');
 		port_entry(i);
+		autoneg(i);
+		put('}');
 	}
 	lit("],\"lldp_table\":[");
 	w_first = 1;

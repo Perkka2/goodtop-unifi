@@ -22,6 +22,21 @@
 #define UF_VM_TAGGED	2
 #define UF_VM_EXCLUDE	3
 
+/* Forced link of a port: 0 = autonegotiate, else a speed and UF_LK_FULL */
+#define UF_LK_AUTO	0
+#define UF_LK_10	1
+#define UF_LK_100	2
+#define UF_LK_1000	3
+#define UF_LK_FULL	0x80
+
+/* Spanning tree as the controller wants it; UNSET when it sent nothing */
+#define UF_STP_UNSET	0
+#define UF_STP_OFF	1
+#define UF_STP_STP	2
+#define UF_STP_RSTP	3
+
+#define UF_NTP_LEN	40	/* time server name, NUL terminated */
+
 /* Errors: the whole configuration is rejected and nothing is applied */
 #define UF_CE_NONE		0
 #define UF_CE_SYNTAX		1	/* switch.* line without '=' or bad key shape */
@@ -60,7 +75,25 @@ struct uf_sport {
 	uint8_t disabled;
 	uint8_t has_name;
 	uint8_t poe_off;
+	uint8_t autoneg_off;
+	uint8_t stp_off;
+	uint8_t half;
+	uint16_t speed;
 	char name[UF_NAME_LEN];
+};
+
+/* Settings outside the VLAN and port tables, as parsed and as planned */
+struct uf_misc {
+	uint8_t jumbo;		/* jumbo frames allowed */
+	uint8_t stp;		/* UF_STP_* */
+	uint8_t stp_prio;	/* bridge priority / 256 */
+	uint8_t syslog_on;
+	uint8_t syslog_ip[4];
+	uint16_t syslog_port;
+	char ntp[UF_NTP_LEN];	/* time server, "" = none */
+	uint8_t has_tz;
+	uint8_t tz_dst;		/* 0 none, 1 EU rule, 2 US rule */
+	int16_t tz_min;		/* minutes east of UTC */
 };
 
 struct uf_sys {
@@ -68,6 +101,9 @@ struct uf_sys {
 	uint8_t nvlans;
 	struct uf_svlan v[UF_MAX_VLANS];
 	struct uf_sport p[UF_NPORTS];
+	struct uf_misc m;
+	uint8_t ntp_off;
+	uint8_t syslog_has_ip;
 	uint8_t err;
 	uint16_t err_line;
 	uint8_t n_unknown;
@@ -88,6 +124,9 @@ struct uf_plan {
 #if UF_POE_PORTS
 	uf_pmask_t poe_off;	/* PoE switched off by the controller */
 #endif
+	uint8_t link[UF_NPORTS];	/* UF_LK_* */
+	uf_pmask_t stp_off;		/* ports kept out of the spanning tree */
+	struct uf_misc m;
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;
