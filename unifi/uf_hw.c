@@ -258,6 +258,7 @@ static void tele_sys(void)
 {
 	static __xdata uint16_t last, win, busy, step;
 
+	uf_tele.locating = locating;
 	/* Chip temperature in 1/128 degree, signed */
 	reg_read_m(RTL837X_TM_RESULT);
 	uf_tele.temp = (sfr_data[2] & 0x80) ? 0 : (uint8_t)((sfr_data[2] << 1) | (sfr_data[3] >> 7));

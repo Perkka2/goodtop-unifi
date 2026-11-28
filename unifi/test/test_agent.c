@@ -237,7 +237,7 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"mem_total\":49151,\"mem_used\":41709,"));
 	CHECK(strstr(plain, "\"system-stats\":{\"cpu\":37,\"mem\":85,"));
 	CHECK(strstr(plain, "\"rx_bytes\":256,\"tx_bytes\":100,"));
-	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"vlan_caps\":7},\"has_temperature\":true"));
+	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
 	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"state\":"));
 	/* port 5 has a forced link, the others autonegotiate */
 	CHECK(strstr(plain, "\"port_idx\":5,") && strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":")
@@ -405,6 +405,11 @@ static void tamper_and_policy(void)
 	take_request(authkey);
 	respond("{\"_type\":\"cmd\",\"cmd\":\"set-locate\",\"device_id\":\"6b0b\",\"time\":1795889287556}", 2);
 	CHECK_EQ(fk_locate, 1);
+	/* reported, so that the controller offers to stop it */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	CHECK(strstr(plain, ",\"locating\":true,"));
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
 	CHECK(run_until_busy(40));
 	take_request(authkey);
 	respond("{\"_type\":\"cmd\",\"cmd\":\"unset-locate\"}", 2);

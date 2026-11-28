@@ -113,6 +113,7 @@ void uh_telemetry(void)
 	uf_tele.mem_total = 49151;
 	uf_tele.mem_used = 41709;
 	uf_tele.temp = 41;
+	uf_tele.locating = fk_locate;
 	uf_tele.lldp[0].port = 1;
 	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);
 	strcpy(uf_tele.lldp[0].id, "Port 7");

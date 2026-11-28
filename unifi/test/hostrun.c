@@ -57,8 +57,11 @@ void uh_random(uint8_t *b, uint8_t n) { arc4random_buf(b, n); }
 void uh_log(const char *m, uint16_t v) { printf("[%4u] %s%u\n", uh_uptime(), m, v); }
 void uh_log_x(const char *m, const char *s) { printf("[%4u] %s%s\n", uh_uptime(), m, s); }
 uint8_t uh_ip(uint8_t *ip) { memcpy(ip, my_ip, 4); return 1; }
+static uint8_t locating;
+
 void uh_telemetry(void)
 {
+	uf_tele.locating = locating;
 	for (int i = 0; i < UF_NPORTS; i++) {
 		memset(&uf_tele.p[i], 0, sizeof(uf_tele.p[i]));
 		uf_tele.p[i].enabled = 1;
@@ -69,7 +72,7 @@ void uh_telemetry(void)
 	}
 }
 void uh_reboot(void) { printf("[%4u] reboot\n", uh_uptime()); }
-void uh_locate(uint8_t on) { printf("[%4u] locate %u\n", uh_uptime(), on); }
+void uh_locate(uint8_t on) { locating = on; printf("[%4u] locate %u\n", uh_uptime(), on); }
 void uh_poe_cycle(uint8_t p) { printf("[%4u] PoE cycle port %u\n", uh_uptime(), p); }
 uint8_t uh_uplink(void) { return 1; }
 uint8_t uh_uplink_report(void) { return 1; }

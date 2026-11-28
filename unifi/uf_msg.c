@@ -370,6 +370,7 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 	lit(",\"switch_caps\":{\"feature_caps\":");
 	u32(UF_FEATURE_CAPS);
 	lit(",\"vlan_caps\":7}");
+	key("locating"); bool_(uf_tele.locating);
 	if (uf_tele.temp) {
 		lit(",\"has_temperature\":true");
 		key("general_temperature"); u32(uf_tele.temp);
