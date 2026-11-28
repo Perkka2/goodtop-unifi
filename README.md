@@ -45,7 +45,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | LLDP neighbours and topology in UniFi (needs `lldp on`) | Tested |
 | Byte counters for each port (traffic in UniFi) | Tested |
 | Processor load and memory use in UniFi | Tested |
-| Client lists for each port | Not available |
+| Client lists for each port | Not tested |
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
@@ -95,6 +95,10 @@ The UniFi model has 10 ports. This switch has 9 ports.
 | 10 | SFP+ port |
 
 The switch accepts settings for port 9. These settings have no effect.
+
+UniFi shows the clients of each port. One report to the controller contains a maximum of 24 clients. The next
+report continues with the next clients. Thus a new client can take some reports to show. The controller removes
+a client approximately 5 minutes after the switch last reported it. The clients behind the uplink port are not reported.
 
 The SFP+ port has no copper PHY. The "disable port" setting has no effect on the SFP+ port.
 

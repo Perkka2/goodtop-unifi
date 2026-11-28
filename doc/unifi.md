@@ -124,6 +124,11 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   `unset-locate` (all LED outputs toggled twice a second, reported as `locating`), `power-cycle`
   (PoE off for 3 s). A command arrives with the response to the next inform.
 - Telemetry: link, speed and packet/error counters per port, and the chip temperature.
+- Clients: the learned entries of the address table go into the `mac_table` of their port, as
+  `mac` and `vlan`; the controller works out the uptime itself. A report carries at most
+  `UF_MACS_MAX` (24) of them and the next one continues where it stopped. Network 10.6.109 keeps a
+  client about 340 s after the last report naming it, and shows a port that is missing from a
+  report as down, so only the clients rotate. Entries on the uplink port are left out.
 - With `USWED37` and a PoE driver: PoE state, class, voltage, current and power per port.
 
 ## Firmware upgrades
@@ -146,7 +151,7 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 ## Limitations
 
 - UDP discovery is off by default: with it, the controller tries SSH adoption, which fails.
-- Client/FDB tables are not reported. 10/100 links report full duplex.
+- 10/100 links report full duplex unless the link is forced.
 - The load is the share of 5 ms ticks the main loop was awake; the memory figure is the external RAM
   the linker allocated, which does not change.
 - LLDP neighbours are reported only when LLDP is on (`lldp on`). The agent reports one neighbour
