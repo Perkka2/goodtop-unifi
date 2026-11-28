@@ -55,6 +55,22 @@ struct uf_tlldp {
 	char id[UF_LLDP_ID_LEN];
 };
 
+/*
+ * Clients: addresses the switch has learned, reported in the mac_table of their
+ * port. One report carries at most UF_MACS_MAX of them and the next report
+ * continues in the address table where this one stopped. Network 10.6.109
+ * keeps a client for about 340 s after the last report that named it, so the
+ * table has to come round within that time: with a report every 22 s that is
+ * enough for some 300 clients.
+ */
+#define UF_MACS_MAX	24
+
+struct uf_tmac {
+	uint8_t port;		/* UniFi port */
+	uint8_t mac[6];
+	uint8_t vlan[2];	/* big endian */
+};
+
 struct uf_tele {
 	struct uf_tport p[UF_NPORTS];
 	struct uf_tlldp lldp[UF_LLDP_MAX];
@@ -62,6 +78,8 @@ struct uf_tele {
 	uint8_t mem;		/* percent of the external RAM the firmware uses */
 	uint16_t mem_total;	/* bytes */
 	uint16_t mem_used;
+	uint8_t nmacs;
+	struct uf_tmac mac[UF_MACS_MAX];
 	uint8_t temp;		/* degrees Celsius, 0 = not reported */
 	uint8_t locating;	/* the LEDs flash; the controller then offers to stop it */
 	/* Per port: speed and duplex are set by the controller, no autonegotiation.

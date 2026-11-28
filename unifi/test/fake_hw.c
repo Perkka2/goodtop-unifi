@@ -113,6 +113,11 @@ void uh_telemetry(void)
 	uf_tele.mem_total = 49151;
 	uf_tele.mem_used = 41709;
 	uf_tele.temp = 41;
+	/* two clients on port 3 and one on port 6, not in port order */
+	uf_tele.nmacs = 3;
+	uf_tele.mac[0].port = 3; memcpy(uf_tele.mac[0].mac, "\x02\xc1\x03\x00\x00\x01", 6); uf_tele.mac[0].vlan[0] = 0; uf_tele.mac[0].vlan[1] = 1;
+	uf_tele.mac[1].port = UF_NPORTS > 5 ? 6 : 5; memcpy(uf_tele.mac[1].mac, "\xa8\x20\x66\x35\x07\x5c", 6); uf_tele.mac[1].vlan[0] = 0x0f; uf_tele.mac[1].vlan[1] = 0xfe;
+	uf_tele.mac[2].port = 3; memcpy(uf_tele.mac[2].mac, "\x02\xc1\x03\x00\x00\x02", 6); uf_tele.mac[2].vlan[0] = 0; uf_tele.mac[2].vlan[1] = 20;
 	uf_tele.locating = fk_locate;
 	uf_tele.lldp[0].port = 1;
 	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);

@@ -160,6 +160,8 @@ static void inform_worst_case(void)
 	uf_self.version[UF_FWVER_LEN - 1] = 0;
 	uf_self.uplink = 1;
 	memset(&uf_tele, 0xff, sizeof(uf_tele));
+	for (int i = 0; i < UF_MACS_MAX; i++)	/* nmacs is 0xff: more than there is room for */
+		uf_tele.mac[i].port = UF_NPORTS;
 	for (int i = 0; i < UF_LLDP_MAX; i++) {
 		uf_tele.lldp[i].port = UF_NPORTS;
 		uf_tele.lldp[i].id_is_mac = 0;
@@ -237,12 +239,17 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"mem_total\":49151,\"mem_used\":41709,"));
 	CHECK(strstr(plain, "\"system-stats\":{\"cpu\":37,\"mem\":85,"));
 	CHECK(strstr(plain, "\"rx_bytes\":256,\"tx_bytes\":100,"));
+	/* clients go to their port, and a port without any has an empty table */
+	CHECK(strstr(plain, "\"autoneg\":true,\"mac_table\":[{\"mac\":\"02:c1:03:00:00:01\",\"vlan\":1},"
+			    "{\"mac\":\"02:c1:03:00:00:02\",\"vlan\":20}]},{\"port_idx\":4,"));
+	CHECK(strstr(plain, "\"mac_table\":[{\"mac\":\"a8:20:66:35:07:5c\",\"vlan\":4094}]}"));
+	CHECK(strstr(plain, "\"autoneg\":true,\"mac_table\":[]},{\"port_idx\":2,"));
 	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
 	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"state\":"));
 	/* port 5 has a forced link, the others autonegotiate */
 	CHECK(strstr(plain, "\"port_idx\":5,") && strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":")
-	      == strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":false}"));
-	CHECK(strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":") == strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":true}"));
+	      == strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":false,\"mac_table\""));
+	CHECK(strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":") == strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":true,\"mac_table\""));
 	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ","));
 	CHECK(strstr(plain, "\"port_poe\":false"));
 #if UF_POE_PORTS

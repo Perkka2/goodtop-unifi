@@ -13,12 +13,13 @@
 #ifndef UF_RX_SIZE
 #define UF_RX_SIZE	8192
 #endif
-/* The inform JSON takes about 0.6 KiB per reported port */
+/* The inform JSON takes about 0.6 KiB per reported port, and 1 KiB for the
+ * UF_MACS_MAX clients of one report */
 #ifndef UF_TX_SIZE
 #if UF_NPORTS <= 5
-#define UF_TX_SIZE	6144
+#define UF_TX_SIZE	7168
 #else
-#define UF_TX_SIZE	10240
+#define UF_TX_SIZE	11264
 #endif
 #endif
 

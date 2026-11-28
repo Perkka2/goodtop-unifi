@@ -335,6 +335,67 @@ static void tele_lldp(void)
 	}
 }
 
+/*
+ * Clients from the address table: the entries learned on a reported port
+ * other than the uplink, where everything upstream would show. Each lookup
+ * asks the table for the next valid entry at or after an index, so the cost
+ * is per client and not per table slot. The index is kept between reports.
+ */
+static __xdata uint16_t mac_next, m_first, m_ent;
+static __xdata uint8_t m_guard, m_port, m_up;
+static __xdata struct uf_tmac * __xdata m_e;
+
+static void tele_macs(void)
+{
+	uf_tele.nmacs = 0;
+	m_first = 0xffff;
+	m_up = uh_uplink_report();
+	for (m_guard = 0; m_guard < 4 * UF_MACS_MAX && uf_tele.nmacs < UF_MACS_MAX; m_guard++) {
+		reg_read_m(RTL837x_TBL_DATA_0);
+		sfr_data[2] |= 0xc0;		/* method: next valid entry */
+		reg_write_m(RTL837x_TBL_DATA_0);
+		sfr_data[0] = (uint8_t)(mac_next >> 8) & 0xf;
+		sfr_data[1] = (uint8_t)mac_next;
+		sfr_data[2] = TBL_L2_UNICAST;
+		sfr_data[3] = TBL_EXECUTE;
+		reg_write_m(RTL837X_TBL_CTRL);
+		do {
+			reg_read_m(RTL837X_TBL_CTRL);
+		} while (sfr_data[3] & TBL_EXECUTE);
+		reg_read_m(RTL837x_TBL_DATA_0);
+		m_ent = sfr_data[2] & 0x0f;
+		m_ent <<= 8;
+		m_ent |= sfr_data[3];
+		if (m_first == 0xffff)
+			m_first = m_ent;
+		else if (m_ent == m_first)
+			break;			/* the whole table fitted in this report */
+		mac_next = m_ent + 1;
+		reg_read_m(RTL837x_L2_DATA_OUT_B);
+		if (!(sfr_data[0] & 0x20))
+			continue;		/* not valid */
+		m_e = &uf_tele.mac[uf_tele.nmacs];
+		m_e->mac[0] = sfr_data[2];
+		m_e->mac[1] = sfr_data[3];
+		m_port = (sfr_data[0] >> 6) & 3;
+		m_e->vlan[0] = sfr_data[0] & 0x0f;
+		m_e->vlan[1] = sfr_data[1];
+		reg_read_m(RTL837x_L2_DATA_OUT_A);
+		memcpy(m_e->mac + 2, sfr_data, 4);
+		reg_read_m(RTL837x_L2_DATA_OUT_C);
+		if (sfr_data[1] & 1)
+			continue;		/* static: our own address */
+		m_port |= (sfr_data[3] & 3) << 2;
+		for (h_i = 1; h_i <= UF_NPORTS; h_i++)
+			if (log_port(h_i) == m_port)
+				break;
+		if (h_i > UF_NPORTS || h_i == m_up)
+			continue;
+		m_e->port = h_i;
+		uf_tele.nmacs++;
+	}
+}
+
 void uh_telemetry(void) __banked
 {
 	__xdata struct uf_tport * __xdata t;
@@ -395,6 +456,7 @@ void uh_telemetry(void) __banked
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
 	}
 	tele_lldp();
+	tele_macs();
 	tele_sys();
 }
 

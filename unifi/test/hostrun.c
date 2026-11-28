@@ -62,6 +62,15 @@ static uint8_t locating;
 void uh_telemetry(void)
 {
 	uf_tele.locating = locating;
+	/* two clients on port 3 */
+	uf_tele.nmacs = 2;
+	for (int i = 0; i < 2; i++) {
+		uf_tele.mac[i].port = 3;
+		memcpy(uf_tele.mac[i].mac, "\x02\xc4\x03\x00\x00", 5);
+		uf_tele.mac[i].mac[5] = (uint8_t)(i + 1);
+		uf_tele.mac[i].vlan[0] = 0;
+		uf_tele.mac[i].vlan[1] = 1;
+	}
 	for (int i = 0; i < UF_NPORTS; i++) {
 		memset(&uf_tele.p[i], 0, sizeof(uf_tele.p[i]));
 		uf_tele.p[i].enabled = 1;

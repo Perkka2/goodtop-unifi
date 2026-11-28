@@ -266,6 +266,31 @@ static void autoneg(UF_X uint8_t i)
 		lit(",\"autoneg\":true");
 }
 
+/* The clients of this report that are on UniFi port index i. Like autoneg()
+ * outside port_entry(), for the same reason. */
+static void macs(UF_X uint8_t i)
+{
+	static UF_X uint8_t k;
+	static UF_X struct uf_tmac * UF_X e;
+
+	lit(",\"mac_table\":[");
+	w_first = 1;
+	for (k = 0; k < UF_MACS_MAX && k < uf_tele.nmacs; k++) {
+		e = &uf_tele.mac[k];
+		if (e->port != i + 1)
+			continue;
+		if (!w_first)
+			put(',');
+		w_first = 0;
+		lit("{\"mac\":\"");
+		mac(e->mac, 1);
+		lit("\",\"vlan\":");
+		u32(((uint16_t)e->vlan[0] << 8) | e->vlan[1]);
+		put('}');
+	}
+	put(']');
+}
+
 static void port_entry(UF_X uint8_t i)
 {
 	UF_X struct uf_tport * UF_X p = &uf_tele.p[i];
@@ -325,8 +350,7 @@ static void port_entry(UF_X uint8_t i)
 	} else
 #endif
 		lit(",\"port_poe\":false,\"poe_caps\":0");
-	lit(",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0"
-	    ",\"mac_table\":[]");
+	lit(",\"stp_pathcost\":20000,\"satisfaction\":100,\"rx_dropped\":0,\"tx_dropped\":0");
 	key("rx_bytes"); u64(p->rx_bytes);
 	key("tx_bytes"); u64(p->tx_bytes);
 	key("stp_state"); cstr(p->up ? "forwarding" : "disabled");
@@ -415,6 +439,7 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 			put(',');
 		port_entry(i);
 		autoneg(i);
+		macs(i);
 		put('}');
 	}
 	lit("],\"lldp_table\":[");
