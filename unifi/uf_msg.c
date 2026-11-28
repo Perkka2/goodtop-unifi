@@ -288,7 +288,7 @@ static void port_entry(UF_X uint8_t i)
 		lit(",\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":[10,100,1000,2500]");
 #if UF_POE_PORTS
 	if (i < UF_POE_PORTS) {
-		lit(",\"port_poe\":true,\"poe_caps\":7");
+		lit(",\"port_poe\":true,\"poe_caps\":3");
 		key("poe_mode"); cstr(p->poe_admin ? "auto" : "off");
 		key("poe_enable"); bool_(p->poe_on);
 		key("poe_good"); bool_(p->poe_on);

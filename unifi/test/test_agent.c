@@ -240,7 +240,7 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"port_poe\":false"));
 #if UF_POE_PORTS
 	CHECK(strstr(plain, "\"port_idx\":1,\"name\":\"Port 1\""));
-	CHECK(strstr(plain, "\"port_poe\":true,\"poe_caps\":7"));
+	CHECK(strstr(plain, "\"port_poe\":true,\"poe_caps\":3"));
 	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ",\"total_max_power\":120,"));
 	/* port 2 powers a class 4 device at 52 V, 74 mA; PoE is off on port 4 */
 	CHECK(strstr(plain, "\"poe_mode\":\"auto\",\"poe_enable\":true,\"poe_good\":true,\"poe_class\":\"Class 4\""
