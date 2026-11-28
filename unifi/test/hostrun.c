@@ -130,6 +130,14 @@ static void do_tcp(void)
 	if (uf_resp.status != 200 && uf_resp.body)
 		printf("%.*s\n", uf_resp.body, (char *)uf_rx);
 	uf_agent_done(uf_resp.state == UF_RS_DONE ? UF_XR_OK : UF_XR_ABORT);
+	/* DUMPRESP: the decrypted body of everything but a noop (the parser has cut strings with NULs) */
+	if (getenv("DUMPRESP") && uf_resp.status == 200 && uf_resp.body > 56
+	    && !(uf_jv[UF_JK_TYPE].type == UF_JT_STRING && !strcmp((char *)uf_rx + 40 + uf_jv[UF_JK_TYPE].off, "noop"))) {
+		printf("        raw: ");
+		for (uint32_t i = 40; i < uf_resp.body && i < 40 + 1500; i++)
+			putchar(uf_rx[i] ? uf_rx[i] : '~');
+		putchar('\n');
+	}
 	if (getenv("SHOWRESP") && uf_resp.status == 200 && uf_resp.body > 56)
 		printf("        _type=%s cfgversion=%s interval=%u mgmt=%d sys=%d\n",
 		       uf_jv[UF_JK_TYPE].type == UF_JT_STRING ? (char *)uf_rx + 40 + uf_jv[UF_JK_TYPE].off : "-",
