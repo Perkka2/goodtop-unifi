@@ -59,9 +59,9 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Spanning tree: STP, off, priority, and off for one port | Not tested |
 | Remote syslog server from UniFi | Tested |
 | Time server and time zone from UniFi | Tested |
-| Port isolation | Not tested |
-| Egress rate limit for a port | Not tested |
-| Storm control for a port | Not tested |
+| Port isolation | Setting tested, no traffic was measured |
+| Egress rate limit for a port | Setting tested, no traffic was measured |
+| Storm control for a port | Setting tested, no traffic was measured |
 | Management VLAN other than 1 | Not available |
 
 "Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
