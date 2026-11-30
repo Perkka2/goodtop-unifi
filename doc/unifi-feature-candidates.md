@@ -28,7 +28,8 @@ the function itself has to be written first.
 ## Added since this list was made
 
 These were built on 30 Nov 2026. They pass the host tests and were run in the simulator against the
-test controller. None of them is tested on a switch yet.
+test controller. On a GT-AFGW-SWTG218ANS the counters, the overheat flag, the PoE note and a mirror port
+set from UniFi were checked. Mirrored traffic and the roll back were not.
 
 | Feature | What was built |
 |---|---|

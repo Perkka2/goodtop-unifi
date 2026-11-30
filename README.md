@@ -46,10 +46,10 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Byte counters for each port (traffic in UniFi) | Tested |
 | Processor load and memory use in UniFi | Tested |
 | Client lists for each port | Tested |
-| Broadcast and multicast counters for each port | Not tested |
-| Port mirroring | Not tested |
+| Broadcast and multicast counters for each port | Tested |
+| Port mirroring | Setting tested, no traffic was measured |
 | Return to the earlier configuration when a new one cuts off the controller | Not tested |
-| Overheating flag in UniFi (chip at 100 °C or more) | Not tested |
+| Overheating flag in UniFi (chip at 100 °C or more) | The flag arrives. Not tested at 100 °C |
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
