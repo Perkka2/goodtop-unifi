@@ -39,6 +39,7 @@
 #include "rtl837x_stp.h"
 #include "syslog.h"
 #include "ntp.h"
+#include "dns.h"
 #include "rtl837x_bandwidth.h"
 #include "rtl837x_storm.h"
 #if UF_POE_PORTS && defined(POE_PRESENT)
@@ -97,6 +98,8 @@ static __xdata uint16_t cycle_t;
 static __xdata uint8_t ctrl_ip[4];
 static __xdata uint16_t ctrl_port = 8080;
 static __xdata uint8_t g_started;
+extern __xdata uint16_t management_vlan;
+
 static __xdata uint8_t ctrl_auto = 1;		/* follow the gateway until adopted */
 static __xdata uint8_t cfg_off;			/* "unifi off" before the agent started */
 
@@ -874,6 +877,54 @@ static __xdata uint8_t ap_i;
 static __xdata uf_pmask_t ap_bit;
 static __xdata uint16_t ap_t0;
 
+/*
+ * The management VLAN and the address of the switch. Only a change reaches
+ * the firmware, and the first apply of a boot only sets what the controller
+ * has moved away from VLAN 1 and DHCP: until then the startup configuration
+ * decides. The VLAN table is written before this runs. After a change of
+ * the management VLAN a DHCP lease is asked for again, in the new VLAN.
+ */
+static void apply_net(void)
+{
+	static __xdata uint8_t first, moved;
+
+	first = uf_live.nv == 0xff;
+	h_chg = 0;
+	if (first) {
+		if (uf_plan.mgmt_vlan != 1)
+			h_chg = 1;
+	} else if (uf_plan.mgmt_vlan != uf_live.mgmt_vlan) {
+		h_chg = 1;
+	}
+	moved = 0;
+	if (h_chg && uf_plan.mgmt_vlan != management_vlan) {
+		port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
+		management_vlan = uf_plan.mgmt_vlan;
+		port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
+		moved = 1;
+	}
+	if (uf_plan.net.fixed) {
+		h_chg = first;
+		if (memcmp(&uf_plan.net, &uf_live.net, sizeof(uf_plan.net)))
+			h_chg = 1;
+		if (!h_chg)
+			return;
+		if (dhcp_state.state != DHCP_OFF)
+			dhcp_stop();
+		memcpy((__xdata void *)uip_hostaddr, uf_plan.net.ip, 4);
+		memcpy((__xdata void *)uip_netmask, uf_plan.net.mask, 4);
+		memcpy((__xdata void *)uip_draddr, uf_plan.net.gw, 4);
+		memcpy(dns_state.server, uf_plan.net.dns, 8);
+		return;
+	}
+	if (!first && uf_live.net.fixed)
+		moved = 1;
+	else if (dhcp_state.state == DHCP_OFF)
+		moved = 0;	/* a static address of the startup configuration */
+	if (moved)
+		dhcp_start();
+}
+
 uint8_t uh_apply(void) __banked
 {
 	ap_t0 = ticks16();
@@ -949,6 +1000,7 @@ uint8_t uh_apply(void) __banked
 	apply_stp_ports();
 	apply_limits();
 	apply_mirror();
+	apply_net();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
 	for (ap_i = 0; ap_i < UF_POE_PORTS; ap_i++) {

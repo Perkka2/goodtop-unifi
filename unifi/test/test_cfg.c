@@ -116,6 +116,7 @@ static void golden(void)
 	CHECK_STR(uf_plan.name[4], "Port 5");
 	CHECK_EQ(uf_plan.enable, UF_PALL);
 	/* uplink guard: ports 1 and 4 carry VLAN 1 untagged with PVID 1 */
+	uf_live.nv = 0xff;
 	CHECK_EQ(uf_plan_protect(1), UF_CE_NONE);
 	CHECK_EQ(uf_plan_protect(4), UF_CE_NONE);
 	CHECK_EQ(uf_plan_protect(2), UF_CE_PROTECT_VLAN);
@@ -209,7 +210,28 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.mirror_dst, 0);
 	CHECK_EQ(uf_sys.n_aggregate, 2);
 	CHECK_EQ(uf_sys.n_unknown, 0);
+	/* a management network: the VLAN has to be one of the plan's */
 	CHECK_EQ(sys("switch.managementvlan=20\n"), UF_CE_MGMT_VLAN);
+	CHECK_EQ(sys("switch.managementvlan=20\nswitch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\n"
+		     "switch.vlan.2.id=20\nswitch.vlan.2.mode=tagged\nswitch.vlan.2.port.3.mode=exclude\n"
+		     "switch.vlan.2.port.4.mode=untagged\nswitch.port.4.pvid=20\nswitch.vlan.1.port.4.mode=exclude\n"
+		     "switch.vlan.2.port.5.mode=untagged\n"), 0);
+	CHECK_EQ(uf_plan.mgmt_vlan, 20);
+	CHECK_EQ(uf_plan_protect(1), UF_CE_NONE);		/* tagged on the uplink */
+	CHECK_EQ(uf_plan_protect(4), UF_CE_NONE);		/* untagged and the port's own VLAN */
+	CHECK_EQ(uf_plan_protect(3), UF_CE_PROTECT_VLAN);	/* not a member */
+	CHECK_EQ(uf_plan_protect(5), UF_CE_PROTECT_VLAN);	/* untagged, but the port is in VLAN 1 */
+	/* while the management VLAN stays the same, so does the tagging of the uplink */
+	uf_live = uf_plan;
+	CHECK_EQ(sys("switch.managementvlan=20\nswitch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\n"
+		     "switch.vlan.2.id=20\nswitch.vlan.2.mode=tagged\n"
+		     "switch.vlan.2.port.1.mode=untagged\nswitch.port.1.pvid=20\nswitch.vlan.1.port.1.mode=exclude\n"), 0);
+	CHECK_EQ(uf_plan_protect(1), UF_CE_PROTECT_VLAN);	/* was tagged */
+	CHECK_EQ(uf_plan_protect(2), UF_CE_NONE);
+	/* back to VLAN 1: management moves, either way of carrying it is accepted */
+	CHECK_EQ(sys("switch.vlan.1.id=1\nswitch.vlan.1.mode=untagged\nswitch.vlan.2.id=20\nswitch.vlan.2.mode=tagged\n"), 0);
+	CHECK_EQ(uf_plan_protect(1), UF_CE_NONE);
+	uf_live.nv = 0xff;
 	CHECK_EQ(sys("switch.vlan.1.port.2.mode\n"), UF_CE_SYNTAX);
 	{
 		static char big[8192];
@@ -319,6 +341,47 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.m.ntp[0], 0);
 }
 
+/* The address of the switch: netconf, route and resolv as Network 10.6.109 sends them */
+static void address_cases(void)
+{
+	/* DHCP */
+	CHECK_EQ(sys("netconf.1.ip=0.0.0.0\nnetconf.1.up=enabled\ndhcpc.status=enabled\ndhcpc.1.status=enabled\n"
+		     "route.status=enabled\nresolv.nameserver.1.status=disabled\nresolv.nameserver.2.status=disabled\n"), 0);
+	CHECK_EQ(uf_plan.net.fixed, 0);
+	/* static, two name servers */
+	CHECK_EQ(sys("netconf.status=enabled\nnetconf.1.status=enabled\nnetconf.1.devname=eth0\n"
+		     "netconf.1.ip=192.168.9.77\nnetconf.1.netmask=255.255.255.0\nnetconf.1.up=enabled\n"
+		     "route.status=enabled\nroute.1.status=enabled\nroute.1.devname=eth0\nroute.1.ip=0.0.0.0\n"
+		     "route.1.gateway=192.168.9.1\nresolv.status=enabled\nresolv.host.1.name=lab-switch\n"
+		     "resolv.nameserver.1.ip=192.168.9.1\nresolv.nameserver.2.ip=1.1.1.1\n"), 0);
+	CHECK_EQ(uf_plan.net.fixed, 1);
+	CHECK(!memcmp(uf_plan.net.ip, "\xc0\xa8\x09\x4d", 4));
+	CHECK(!memcmp(uf_plan.net.mask, "\xff\xff\xff\x00", 4));
+	CHECK(!memcmp(uf_plan.net.gw, "\xc0\xa8\x09\x01", 4));
+	CHECK(!memcmp(uf_plan.net.dns[0], "\xc0\xa8\x09\x01", 4));
+	CHECK(!memcmp(uf_plan.net.dns[1], "\x01\x01\x01\x01", 4));
+	/* static without a gateway and with one name server */
+	CHECK_EQ(sys("netconf.1.ip=10.1.2.3\nnetconf.1.netmask=255.255.0.0\n"
+		     "resolv.nameserver.1.ip=10.1.0.1\nresolv.nameserver.2.status=disabled\n"), 0);
+	CHECK_EQ(uf_plan.net.fixed, 1);
+	CHECK(!memcmp(uf_plan.net.gw, "\0\0\0\0", 4));
+	CHECK(!memcmp(uf_plan.net.dns[1], "\0\0\0\0", 4));
+	/* a second interface or route is not ours */
+	CHECK_EQ(sys("netconf.2.ip=10.9.9.9\nnetconf.2.netmask=255.0.0.0\nroute.2.gateway=10.9.9.1\n"), 0);
+	CHECK_EQ(uf_plan.net.fixed, 0);
+	/* an address that cannot work is rejected, with the line */
+	CHECK_EQ(sys("netconf.1.ip=192.168.9\n"), UF_CE_NET);
+	CHECK_STR(uf_sys.err_text, "netconf.1.ip=192.168.9");
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.77\n"), UF_CE_NET);			/* no netmask */
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.77\nnetconf.1.netmask=255.0.255.0\n"), UF_CE_NET);
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.77\nnetconf.1.netmask=0.0.0.0\n"), UF_CE_NET);
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.255\nnetconf.1.netmask=255.255.255.0\n"), UF_CE_NET);	/* broadcast */
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.0\nnetconf.1.netmask=255.255.255.0\n"), UF_CE_NET);	/* network */
+	CHECK_EQ(sys("netconf.1.ip=224.0.0.5\nnetconf.1.netmask=255.255.255.0\n"), UF_CE_NET);
+	CHECK_EQ(sys("netconf.1.ip=192.168.9.77\nnetconf.1.netmask=255.255.255.0\n"
+		     "route.1.gateway=192.168.10.1\n"), UF_CE_NET);		/* gateway on another network */
+}
+
 static void mgmt_cases(void)
 {
 	uf_mgmt_parse("authkey=0011\nuse_aes_gcm=false");
@@ -351,5 +414,6 @@ void test_cfg(void)
 	json_basics();
 	golden();
 	system_cfg_cases();
+	address_cases();
 	mgmt_cases();
 }

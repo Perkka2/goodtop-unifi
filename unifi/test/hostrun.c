@@ -109,6 +109,16 @@ uint8_t uh_apply(void)
 	printf("        stp off ports %03x isolated %03x\n", uf_plan.stp_off, uf_plan.isolated);
 	if (uf_plan.mirror_dst)
 		printf("        port %u mirrors port %u\n", uf_plan.mirror_dst, uf_plan.mirror_src);
+	printf("        management VLAN %u, address ", uf_plan.mgmt_vlan);
+	if (uf_plan.net.fixed)
+		printf("%u.%u.%u.%u mask %u.%u.%u.%u gateway %u.%u.%u.%u dns %u.%u.%u.%u %u.%u.%u.%u\n",
+		       uf_plan.net.ip[0], uf_plan.net.ip[1], uf_plan.net.ip[2], uf_plan.net.ip[3],
+		       uf_plan.net.mask[0], uf_plan.net.mask[1], uf_plan.net.mask[2], uf_plan.net.mask[3],
+		       uf_plan.net.gw[0], uf_plan.net.gw[1], uf_plan.net.gw[2], uf_plan.net.gw[3],
+		       uf_plan.net.dns[0][0], uf_plan.net.dns[0][1], uf_plan.net.dns[0][2], uf_plan.net.dns[0][3],
+		       uf_plan.net.dns[1][0], uf_plan.net.dns[1][1], uf_plan.net.dns[1][2], uf_plan.net.dns[1][3]);
+	else
+		printf("from DHCP\n");
 	for (int i = 0; i < UF_NPORTS; i++)
 		if (uf_plan.egress[i][0] | uf_plan.egress[i][1] | uf_plan.egress[i][2] | uf_plan.storm[i][0] | uf_plan.storm[i][1] | uf_plan.storm[i][2])
 			printf("        port %d egress %u kbit/s storm bcast %04x mcast %04x ucast %04x\n", i + 1,

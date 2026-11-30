@@ -9,6 +9,7 @@
  *   76 reported firmware version (20, NUL-terminated, "" = built-in)
  *   96 plan: struct uf_plan as the firmware lays it out (plan size bytes)
  *   UF_REC_LEN - 4: CRC-32 of everything before it
+ *     (at UF_REC_LEN_OLD - 4 in a record of the old size)
  */
 #include <stddef.h>
 #include "uf_store.h"
@@ -23,12 +24,14 @@
 #define PLAN_OFF	96
 #define CRC_OFF		(UF_REC_LEN - 4)
 /* Plans of older builds: before forced links and the global settings,
- * before isolation and the rate limits, and before port mirroring. Each is
+ * before isolation and the rate limits, before port mirroring, and before
+ * the address of the switch. Each is
  * the start of the current layout, so the configuration is kept across a
  * firmware update. */
 #define PLAN_LEN_1	offsetof(struct uf_plan, link)
 #define PLAN_LEN_2	offsetof(struct uf_plan, isolated)
 #define PLAN_LEN_3	offsetof(struct uf_plan, mirror_dst)
+#define PLAN_LEN_4	offsetof(struct uf_plan, net)
 #define SCAN_CHUNK	256
 
 UF_X struct uf_state uf_state;
@@ -117,8 +120,15 @@ void uf_store_encode(UF_X uint8_t * UF_X r) UF_BANKED
 
 static uint8_t valid(UF_X const uint8_t * UF_X r)
 {
-	return r[0] == 'U' && r[1] == 'F' && r[2] == 'S' && r[3] == '1' && r[4] == REC_VERSION
-		&& uf_crc32(r, CRC_OFF) == get32(r + CRC_OFF);
+	if (r[0] != 'U' || r[1] != 'F' || r[2] != 'S' || r[3] != '1' || r[4] != REC_VERSION)
+		return 0;
+	if (uf_crc32(r, CRC_OFF) == get32(r + CRC_OFF))
+		return 1;
+#ifdef UF_REC_LEN_OLD
+	if (uf_crc32(r, UF_REC_LEN_OLD - 4) == get32(r + UF_REC_LEN_OLD - 4))
+		return 1;
+#endif
+	return 0;
 }
 
 static UF_X uint16_t s_len;
@@ -144,7 +154,7 @@ uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 	uf_store_old_plan = 0;
 	if ((uf_state.flags & UF_SF_PLAN) && s_len == sizeof(uf_plan)) {
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, sizeof(uf_plan));
-	} else if ((uf_state.flags & UF_SF_PLAN) && (s_len == PLAN_LEN_1 || s_len == PLAN_LEN_2 || s_len == PLAN_LEN_3)) {
+	} else if ((uf_state.flags & UF_SF_PLAN) && (s_len == PLAN_LEN_1 || s_len == PLAN_LEN_2 || s_len == PLAN_LEN_3 || s_len == PLAN_LEN_4)) {
 		uf_plan_default();	/* for what the old plan does not have */
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, s_len);
 		uf_store_old_plan = 1;

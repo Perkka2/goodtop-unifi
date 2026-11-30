@@ -638,12 +638,41 @@ static void trial_and_rollback(void)
 	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb3");
 	CHECK_EQ(fk_applied.mirror_dst, 3);
 
+	/* a static address that does not reach the controller: back to DHCP, and
+	 * flash never had it */
+	confirm_cfg();
+	push_cfg("bbbbbbbbbbbbbbb6", "netconf.1.ip=192.0.2.77\\nnetconf.1.netmask=255.255.255.0\\n"
+		 "route.1.gateway=192.0.2.1\\nresolv.nameserver.1.ip=192.0.2.1\\n");
+	CHECK(uf_agent.trial);
+	CHECK_EQ(fk_applied.net.fixed, 1);
+	CHECK(!memcmp(fk_applied.net.ip, "\xc0\x00\x02\x4d", 4));
+	fk_ip_ready = 0;	/* and with it the address is gone for good */
+	lose_controller();
+	fk_ip_ready = 1;
+	CHECK(!uf_agent.trial);
+	CHECK_EQ(fk_applied.net.fixed, 0);
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb3");
+	boot();
+	CHECK_EQ(fk_applied.net.fixed, 0);
+	/* one that does is kept across a restart, with the management VLAN */
+	push_cfg("bbbbbbbbbbbbbbb7", "netconf.1.ip=192.0.2.77\\nnetconf.1.netmask=255.255.255.0\\n"
+		 "switch.managementvlan=20\\nswitch.vlan.2.id=20\\nswitch.vlan.2.mode=tagged\\n");
+	CHECK_EQ(uf_agent.last_cfg_err, 0);
+	confirm_cfg();
+	memset(&fk_applied, 0, sizeof(fk_applied));
+	boot();
+	CHECK_EQ(fk_applied.net.fixed, 1);
+	CHECK(!memcmp(fk_applied.net.mask, "\xff\xff\xff\x00", 4));
+	CHECK_EQ(fk_applied.mgmt_vlan, 20);
+
 	/* restore the golden config for the reboot test */
 	CHECK(run_until_busy(40));
 	take_request(authkey);
 	respond(setparam_cfg, 2);
 	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
 	CHECK_EQ(fk_applied.mirror_dst, 0);
+	CHECK_EQ(fk_applied.net.fixed, 0);
+	CHECK_EQ(fk_applied.mgmt_vlan, 1);
 	confirm_cfg();
 }
 
@@ -758,6 +787,52 @@ static void old_plan_kept(void)
 	uf_store_load();
 	CHECK(uf_state.flags & UF_SF_PLAN);
 }
+
+#if UF_NPORTS <= 5
+/* Up to the build without a static address the record of the five-port
+ * shape was 512 bytes. Such a record is still read, plan included. */
+static void short_record_kept(void)
+{
+	static uint8_t rec[UF_REC_LEN];
+	uint16_t old = (uint16_t)offsetof(struct uf_plan, net);
+	uint32_t crc;
+
+	uf_store_encode(rec);
+	rec[6] = (uint8_t)(old >> 8);
+	rec[7] = (uint8_t)old;
+	memset(rec + 96 + old, 0, 508 - 96 - old);
+	crc = uf_crc32(rec, 508);
+	rec[508] = (uint8_t)(crc >> 24); rec[509] = (uint8_t)(crc >> 16);
+	rec[510] = (uint8_t)(crc >> 8); rec[511] = (uint8_t)crc;
+	memset(rec + 512, 0xff, UF_REC_LEN - 512);
+	fk_reset_flash();
+	uh_flash_write(UF_STORE_SLOT_B, rec, UF_REC_LEN);
+	memset(&fk_applied, 0xee, sizeof(fk_applied));
+	boot();
+	CHECK(uf_self.adopted);
+	CHECK_EQ(uf_store_slot, 1);
+	CHECK(uf_store_old_plan);
+	CHECK_EQ(fk_applied.nv, 2);
+	CHECK_EQ(fk_applied.pvid[1], 2);
+	CHECK_EQ(fk_applied.net.fixed, 0);
+	/* the controller sends its configuration again; the records written
+	 * from here on have the current size */
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	respond(setparam_cfg, 2);
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	CHECK(fk_flash[UF_STORE_SLOT_A + UF_REC_LEN - 1] != 0xff || fk_flash[UF_STORE_SLOT_A + UF_REC_LEN - 2] != 0xff);
+	CHECK(fk_flash[UF_STORE_SLOT_B + UF_REC_LEN - 1] != 0xff || fk_flash[UF_STORE_SLOT_B + UF_REC_LEN - 2] != 0xff);
+	boot();
+	CHECK(!uf_store_old_plan);
+	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	CHECK(run_until_busy(5));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+}
+#endif
 
 static void forget(void)
 {
@@ -1080,6 +1155,9 @@ void test_agent(void)
 	trial_and_rollback();
 	reboot_resumes();
 	old_plan_kept();
+#if UF_NPORTS <= 5
+	short_record_kept();
+#endif
 	forget();
 	backoff();
 	store_faults();

@@ -126,8 +126,8 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   isolated. `switch.port.N.egress_rate_limit_kbps`: the egress bandwidth limit.
   `switch.port.N.stormctrl.*` with type `rate`: limits in packets per second, where the multicast
   limit goes to both the known and the unknown multicast meter. All three need their bit in
-  `feature_caps`. Storm limits are stored in 16 bits (see `uf_cfg.h`) so the plan still fits the
-  512-byte record of the five-port shape.
+  `feature_caps`. Storm limits are stored in 16 bits (see `uf_cfg.h`): the record of the
+  five-port shape was 512 bytes when they were added.
 - `syslog.remote.*`, `ntpclient.1.server` (first server only) and `system.timezone` (POSIX TZ:
   the offset, and the EU or US daylight saving rule) set the firmware's syslog and NTP clients.
   Only a change reaches them, so the startup configuration's own settings stay until then.
@@ -143,7 +143,23 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   for every port because the inform claims `switch_caps.stp_caps` 3 (BPDU guard and auto edge). A
   port that the guard had switched off runs again when the guard is taken away. Root guard is not
   claimed: the controller sent nothing for it. In the plan the settings share the byte of the
-  forced link, since the flash record of the five-port shape has no room for more.
+  forced link: the flash record of the five-port shape had no room for more at the time.
+- Address of the switch: `netconf.1.ip` with `netconf.1.netmask`, `route.1.gateway` and
+  `resolv.nameserver.1.ip` and `.2.ip` are a static address ("Static IP" in the IP settings of the
+  device). `netconf.1.ip=0.0.0.0` is DHCP. The address goes to uIP and the name servers to the
+  firmware's resolver; the DHCP client is stopped, and started again when the controller goes back
+  to DHCP. A netmask that is not ones followed by zeros, an address that is the network or the
+  broadcast address, or a gateway on another network is rejected (config error 13).
+- `switch.managementvlan`: the management VLAN of the firmware (`vlan <n> mgmt`). The CPU port is
+  a tagged member of every VLAN, so the VLAN only has to be one of the configuration and on the
+  uplink. A DHCP lease is asked for again in the new VLAN. The controller sends the VLAN of the
+  "network override" of the device, tagged on every port.
+- Both are part of the plan: on trial like the rest, in the agent's flash record, and applied at
+  start-up after the startup configuration, which is not changed. The first apply of a boot only
+  sets a static address or a management VLAN other than 1; DHCP and VLAN 1 leave the startup
+  configuration as it is.
+- The flash record is 1024 bytes for every port shape. A five-port build still reads the
+  512-byte record of earlier builds, with its plan.
 - Port mirroring: `switch.port.N.opmode=mirror` with `switch.port.N.mirror_port=M` makes port N the
   monitor port for everything port M receives and sends. One session, which is what the inform
   claims with `switch_caps.max_mirror_sessions`. The port is reported with `op_mode` `mirror`.
@@ -171,8 +187,9 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 ## Safety
 
 - Configuration is only applied from responses whose GCM tag verified.
-- The uplink guard refuses configurations that would disable the uplink or take the untagged
-  management VLAN off it. Only management VLAN 1 is supported.
+- The uplink guard refuses configurations that would disable the uplink or take the management
+  VLAN off it. While the management VLAN stays the same, the uplink also has to carry it as
+  before, tagged or untagged. A new management VLAN is accepted tagged or as the port's own VLAN.
 - A configuration that passes the guard and still cuts off the controller is taken back after
   150 s, see "Trial of a new configuration" above.
 - Other controller commands are logged and ignored; firmware upgrades are handled as described above.

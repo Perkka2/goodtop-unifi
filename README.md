@@ -67,7 +67,8 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Port isolation | Setting tested, no traffic was measured |
 | Egress rate limit for a port | Setting tested, no traffic was measured |
 | Storm control for a port | Setting tested, no traffic was measured |
-| Management VLAN other than 1 | Not available |
+| Static address, gateway and name servers from UniFi | Not tested |
+| Management network (management VLAN) from UniFi | Not tested |
 
 "Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
 simulated switch and a UniFi Network 10.6.109 controller. It was not tested on the hardware.
@@ -128,13 +129,24 @@ The switch applies these settings from the controller:
 | Port: storm control | A limit in packets per second for broadcast, multicast and unknown unicast. The largest limit is 1048575. Limits above 32767 are rounded down to a multiple of 64. The percentage type is not supported. |
 | Global switch settings: jumbo frames | Off: the largest frame is 1536 bytes. On: the largest frame is 16383 bytes. |
 | Global switch settings: spanning tree | RSTP, STP or off. The priority of the switch is set for each device. |
+| Device: IP settings | "Static IP": the switch uses the address, the netmask, the gateway and the two name servers from UniFi, and stops DHCP. "DHCP": the switch asks for an address again. |
+| Device: network override (management network) | The switch moves its own address to the VLAN of this network. The uplink port must carry that VLAN. With DHCP, the switch asks for an address in the new VLAN. |
 | Remote syslog server | The switch sends its log to this address and port. |
 | Time server (NTP) | The switch uses the first server. The time zone of the site is also used. |
 
 UniFi has spanning tree (RSTP) on by default. Thus an adopted switch operates with RSTP.
 
 The switch uses the UniFi value only when the controller changes it. A syslog or time server from the startup
-configuration stays in use until the controller sets a different one.
+configuration stays in use until the controller sets a different one. The same applies to a static address and
+a management VLAN from the startup configuration.
+
+A static address or a management network can cut the switch off from the controller. If the controller does
+not answer in 150 seconds, the switch goes back to the address and the VLAN that it had. The startup
+configuration is not changed: the settings from UniFi are stored with the adoption data.
+
+The switch rejects a static address that cannot operate: a gateway that is not in the network of the address,
+or a netmask that is not valid. UniFi then shows the switch as "Provisioning", and the log of the switch
+names the cause.
 
 These buttons in UniFi operate: **Restart**, **Locate** and **Power cycle** (for a PoE port that supplies power).
 **Locate** makes all LEDs flash. `unifi locate on` and `unifi locate off` in the console do the same.

@@ -24,6 +24,11 @@
  *   syslog.remote.ip=<a.b.c.d>  .port=<n>  .status=enabled
  *   ntpclient.1.server=<name>  .status=enabled
  *   system.timezone=<POSIX TZ, e.g. CET-1CEST,M3.5.0,M10.5.0/3>
+ *   netconf.1.ip=<a.b.c.d>  .netmask=<a.b.c.d>   (0.0.0.0 and no netmask: DHCP)
+ *   route.1.gateway=<a.b.c.d>
+ *   resolv.nameserver.1.ip=<a.b.c.d>  resolv.nameserver.2.ip=<a.b.c.d>
+ *     (a static address is set per device; the name servers have
+ *      .status=disabled in place of .ip when there are none)
  * (status is only sent for a disabled port; Network 10.6.109)
  * A VLAN's mode is the membership of every port without a port override.
  */
@@ -533,7 +538,8 @@ static void sys_timezone(void)
 	uf_sys.m.has_tz = 1;
 }
 
-/* Lines outside "switch.": remote syslog, the time server and the time zone */
+/* Lines outside "switch.": remote syslog, the time server, the time zone and
+ * the address of the switch */
 static void sys_other_line(void)
 {
 	UF_X uint16_t v;
@@ -571,7 +577,54 @@ static void sys_other_line(void)
 		}
 	} else if (key_rest_is("system.timezone")) {
 		sys_timezone();
+	} else if (eat("netconf.1.")) {
+		if (key_rest_is("ip")) {
+			if (!val_ip(uf_sys.net.ip))
+				sys_fail(UF_CE_NET);
+		} else if (key_rest_is("netmask")) {
+			if (!val_ip(uf_sys.net.mask))
+				sys_fail(UF_CE_NET);
+		}
+	} else if (key_rest_is("route.1.gateway")) {
+		if (!val_ip(uf_sys.net.gw))
+			sys_fail(UF_CE_NET);
+	} else if (eat("resolv.nameserver.")) {
+		v = key_index();
+		if ((v == 1 || v == 2) && key_rest_is("ip") && !val_ip(uf_sys.net.dns[v - 1]))
+			sys_fail(UF_CE_NET);
 	}
+}
+
+/*
+ * A static address has to be one a host can have: a unicast address that is
+ * neither the network nor the broadcast address of its netmask, a netmask
+ * of ones followed by zeros, and a gateway on the same network.
+ */
+static UF_X uint8_t n_i, n_b, n_host, n_all, n_gw;
+
+static uint8_t net_ok(void)
+{
+	n_b = uf_sys.net.ip[0];
+	if (!n_b || n_b == 127 || n_b >= 224)
+		return 0;
+	if (uf_sys.net.mask[0] != 0xff || uf_sys.net.mask[3] == 0xff)
+		return 0;
+	n_host = n_all = 0;
+	n_gw = uf_sys.net.gw[0] | uf_sys.net.gw[1] | uf_sys.net.gw[2] | uf_sys.net.gw[3];
+	for (n_i = 0; n_i < 4; n_i++) {
+		n_b = (uint8_t)~uf_sys.net.mask[n_i];	/* the host bits of this byte */
+		if (n_b & (uint8_t)(n_b + 1))
+			return 0;	/* a zero before a one */
+		if (n_i && n_b != 0xff && uf_sys.net.mask[n_i - 1] != 0xff)
+			return 0;	/* ones after the first zero */
+		if (uf_sys.net.ip[n_i] & n_b)
+			n_host = 1;
+		if ((uf_sys.net.ip[n_i] & n_b) != n_b)
+			n_all = 1;
+		if (n_gw && ((uf_sys.net.ip[n_i] ^ uf_sys.net.gw[n_i]) & uf_sys.net.mask[n_i]))
+			return 0;
+	}
+	return n_host && n_all;
 }
 
 static void sys_stp_line(void)
@@ -640,8 +693,6 @@ uint8_t uf_plan_build(void) UF_BANKED
 	uf_memset((UF_X uint8_t *)&uf_plan, 0, sizeof(uf_plan));
 	if (uf_sys.err)
 		return uf_sys.err;
-	if (uf_sys.mgmt_vlan != 1)
-		return UF_CE_MGMT_VLAN;
 	uf_plan.mgmt_vlan = uf_sys.mgmt_vlan;
 
 	for (i = 0; i < uf_sys.nvlans; i++) {
@@ -669,6 +720,22 @@ uint8_t uf_plan_build(void) UF_BANKED
 		uf_plan.member[p_n] = p_mem;
 		uf_plan.tagged[p_n] = p_tag;
 		uf_plan.nv++;
+	}
+
+	/* Management moves to another VLAN only when that VLAN is set up. With
+	 * no VLANs at all the plan is VLAN 1 on every port. */
+	if (uf_plan.mgmt_vlan != 1) {
+		for (j = 0; j < uf_plan.nv; j++)
+			if (uf_plan.vid[j] == uf_plan.mgmt_vlan)
+				break;
+		if (j == uf_plan.nv)
+			return UF_CE_MGMT_VLAN;
+	}
+	if (uf_sys.net.ip[0] | uf_sys.net.ip[1] | uf_sys.net.ip[2] | uf_sys.net.ip[3]) {
+		if (!net_ok())
+			return UF_CE_NET;
+		uf_memcpy((UF_X uint8_t *)&uf_plan.net, (UF_X uint8_t *)&uf_sys.net, sizeof(uf_plan.net));
+		uf_plan.net.fixed = 1;
 	}
 
 	/* A port without pvid uses the default network, VLAN 1 */
@@ -746,22 +813,52 @@ void uf_plan_default(void) UF_BANKED
 	uf_plan.m.stp_prio = 0x80;
 }
 
+/* How UniFi port bit pr_bit carries the management VLAN of a plan:
+ * 0 not at all, 1 untagged as the port's own VLAN, 2 tagged */
+#define PR_NONE		0
+#define PR_UNTAGGED	1
+#define PR_TAGGED	2
+
+static UF_X uint8_t pr_i, pr_up, pr_want, pr_have;
+static UF_X uf_pmask_t pr_bit;
+
+static uint8_t carries(UF_X const struct uf_plan * UF_X pl)
+{
+	for (pr_i = 0; pr_i < pl->nv; pr_i++) {
+		if (pl->vid[pr_i] != pl->mgmt_vlan)
+			continue;
+		if (!(pl->member[pr_i] & pr_bit))
+			return PR_NONE;
+		if (pl->tagged[pr_i] & pr_bit)
+			return PR_TAGGED;
+		return pl->pvid[pr_up] == pl->mgmt_vlan ? PR_UNTAGGED : PR_NONE;
+	}
+	return PR_NONE;
+}
+
 uint8_t uf_plan_protect(UF_X uint8_t uplink) UF_BANKED
 {
-	UF_X uint8_t i;
-	UF_X uf_pmask_t bit;
-
 	if (uplink < 1 || uplink > UF_NPORTS)
 		return UF_CE_UPLINK_UNKNOWN;
-	bit = UF_PBIT(uplink - 1);
-	if (!(uf_plan.enable & bit))
+	pr_up = uplink - 1;
+	pr_bit = UF_PBIT(pr_up);
+	if (!(uf_plan.enable & pr_bit))
 		return UF_CE_PROTECT_DISABLE;
-	/* The controller is reached through the uplink with the management VLAN
-	 * untagged; it must stay an untagged member and the port's PVID. */
-	if (uf_plan.pvid[uplink - 1] != uf_plan.mgmt_vlan)
+	/* The controller is reached through the uplink in the management VLAN,
+	 * so the port has to carry that VLAN. While the management VLAN stays
+	 * the same it also has to stay tagged or untagged, as it is: the other
+	 * end of the cable does not change with our configuration. A switch
+	 * without a configuration has VLAN 1 untagged. */
+	pr_want = carries(&uf_plan);
+	if (pr_want == PR_NONE)
 		return UF_CE_PROTECT_VLAN;
-	for (i = 0; i < uf_plan.nv; i++)
-		if (uf_plan.vid[i] == uf_plan.mgmt_vlan)
-			return ((uf_plan.member[i] & bit) && !(uf_plan.tagged[i] & bit)) ? UF_CE_NONE : UF_CE_PROTECT_VLAN;
-	return UF_CE_PROTECT_VLAN;
+	if (uf_live.nv == 0xff) {
+		if (uf_plan.mgmt_vlan == 1 && pr_want != PR_UNTAGGED)
+			return UF_CE_PROTECT_VLAN;
+	} else if (uf_live.mgmt_vlan == uf_plan.mgmt_vlan) {
+		pr_have = carries(&uf_live);
+		if (pr_have != PR_NONE && pr_have != pr_want)
+			return UF_CE_PROTECT_VLAN;
+	}
+	return UF_CE_NONE;
 }

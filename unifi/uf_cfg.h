@@ -75,13 +75,14 @@
 #define UF_CE_TOO_MANY_VLANS	3
 #define UF_CE_VLAN_NO_ID	4
 #define UF_CE_DUP_VID		5
-#define UF_CE_MGMT_VLAN		6	/* management VLAN other than 1 is not supported yet */
+#define UF_CE_MGMT_VLAN		6	/* the management VLAN is not one of the VLANs */
 #define UF_CE_OPMODE		7	/* port opmode that is not switch, mirror or aggregate */
 #define UF_CE_PROTECT_DISABLE	8	/* would disable the uplink */
 #define UF_CE_PROTECT_VLAN	9	/* would take the management VLAN off the uplink */
 #define UF_CE_UPLINK_UNKNOWN	10
 #define UF_CE_MIRROR		11	/* mirror port without a source port, or a second one */
 #define UF_CE_ROLLED_BACK	12	/* this configuration cut off the controller before */
+#define UF_CE_NET		13	/* address, netmask or gateway that cannot work */
 
 struct uf_mgmt {
 	uint8_t has_authkey;
@@ -137,6 +138,19 @@ struct uf_misc {
 	int16_t tz_min;		/* minutes east of UTC */
 };
 
+/*
+ * Address of the switch as the controller sets it: netconf.1, route.1 and
+ * resolv.nameserver.1 and 2. fixed = 0 is DHCP, and the rest is zero then.
+ * A gateway or name server of 0.0.0.0 is none.
+ */
+struct uf_net {
+	uint8_t fixed;
+	uint8_t ip[4];
+	uint8_t mask[4];
+	uint8_t gw[4];
+	uint8_t dns[2][4];
+};
+
 struct uf_sys {
 	uint16_t mgmt_vlan;
 	uint8_t nvlans;
@@ -146,6 +160,7 @@ struct uf_sys {
 	uint8_t ntp_off;
 	uint8_t syslog_has_ip;
 	uint8_t n_aggregate;	/* ports the controller put in an aggregate */
+	struct uf_net net;	/* fixed is set by uf_plan_build() */
 	uint8_t err;
 	uint16_t err_line;
 	char err_text[UF_ERR_TEXT_LEN];	/* the line err_line, cut to fit */
@@ -177,6 +192,7 @@ struct uf_plan {
 	 * UniFi port mirror_src receives and sends. 0 = no mirroring. */
 	uint8_t mirror_dst;
 	uint8_t mirror_src;
+	struct uf_net net;
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;
@@ -191,7 +207,8 @@ uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED;
 uint8_t uf_plan_build(void) UF_BANKED;
 /* Factory state for the reported ports: VLAN 1 untagged everywhere, PVID 1, enabled */
 void uf_plan_default(void) UF_BANKED;
-/* Checks uf_plan keeps UniFi port uplink (1..UF_NPORTS, 0 = unknown) reachable */
+/* Checks uf_plan keeps UniFi port uplink (1..UF_NPORTS, 0 = unknown) reachable:
+ * enabled, and carrying the management VLAN the way uf_live does */
 uint8_t uf_plan_protect(UF_X uint8_t uplink) UF_BANKED;
 
 #endif

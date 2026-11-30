@@ -28,11 +28,11 @@
 #define UF_STORE_SLOT_B	0x181000UL
 #endif
 
-/* The applied plan is part of the record and grows with the port count */
-#if UF_NPORTS <= 5
-#define UF_REC_LEN	512
-#else
+/* The applied plan is part of the record. Builds of the five-port shape
+ * without a static address wrote 512 bytes; that record is still read. */
 #define UF_REC_LEN	1024
+#if UF_NPORTS <= 5
+#define UF_REC_LEN_OLD	512
 #endif
 
 #define UF_SF_ADOPTED	0x01
