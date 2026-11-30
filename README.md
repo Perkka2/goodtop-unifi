@@ -48,6 +48,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Client lists for each port | Tested |
 | Broadcast and multicast counters for each port | Tested |
 | Port mirroring | Setting tested, no traffic was measured |
+| Spanning tree: BPDU guard and edge port for a port | Not tested |
 | Return to the earlier configuration when a new one cuts off the controller | Not tested |
 | Overheating flag in UniFi (chip at 100 °C or more) | The flag arrives. Not tested at 100 °C |
 | PoE page in the web interface of the switch | Tested |
@@ -119,6 +120,8 @@ The switch applies these settings from the controller:
 |---|---|
 | Port: link speed | 10, 100 or 1000 Mbit/s with full or half duplex. "Autonegotiate" permits all speeds. UniFi does not permit a fixed 2.5 Gbit/s. |
 | Port: spanning tree off | The port does not take part in the spanning tree. |
+| Port: BPDU guard | The switch disables the port when a spanning tree message arrives on it. |
+| Port: edge port | "Enabled": the port sends data immediately. "Auto": the port sends data after 3 seconds without a spanning tree message. |
 | Port: operation "Mirroring" | The port gets a copy of all data that the source port receives and sends. The switch can mirror one port. |
 | Port: isolation | Isolated ports cannot send to other isolated ports. They can send to all other ports. |
 | Port: egress rate limit | The switch limits the data that it sends out of the port. The steps are 16 kbit/s. |

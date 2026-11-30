@@ -233,6 +233,17 @@ static void system_cfg_cases(void)
 	CHECK_EQ(uf_plan.link[3], UF_LK_100);
 	CHECK_EQ(uf_plan.link[4], UF_LK_AUTO);	/* speed without autoneg=disabled */
 	CHECK_EQ(uf_plan.link[1], UF_LK_AUTO);	/* 2.5G cannot be forced */
+	/* spanning tree settings of a port share the byte of the forced link */
+	CHECK_EQ(sys("switch.port.1.stp.bpdu_guard=enabled\nswitch.port.1.stp.edge=auto\n"
+		     "switch.port.2.stp.edge=enabled\nswitch.port.2.stp.bpdu_guard=disabled\n"
+		     "switch.port.3.stp.edge=disabled\n"
+		     "switch.port.4.autoneg=disabled\nswitch.port.4.speed=100\nswitch.port.4.duplex=enabled\nswitch.port.4.stp.edge=auto\n"), 0);
+	CHECK_EQ(uf_plan.link[0], UF_PS_SET | UF_PS_BPDU_GUARD | UF_PS_AUTOEDGE);
+	CHECK_EQ(uf_plan.link[1], UF_PS_SET | UF_PS_EDGE);
+	CHECK_EQ(uf_plan.link[2], UF_PS_SET);
+	CHECK_EQ(uf_plan.link[3], UF_LK_100 | UF_LK_FULL | UF_PS_SET | UF_PS_AUTOEDGE);
+	CHECK_EQ(uf_plan.link[4], 0);		/* not sent: left as it is */
+	CHECK_EQ(uf_sys.n_unknown, 0);
 	CHECK_EQ(uf_sys.n_unknown, 0);
 	/* isolation, egress limit and storm control, as Network 10.6.109 sends them */
 	CHECK_EQ(sys("switch.port.3.isolation=enabled\nswitch.port.5.isolation=enabled\n"

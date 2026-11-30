@@ -29,6 +29,19 @@
 #define UF_LK_100	2
 #define UF_LK_1000	3
 #define UF_LK_FULL	0x80
+#define UF_LK_MASK	0x83
+
+/*
+ * Spanning tree settings of a port. They share the byte of the forced link
+ * in the plan: the flash record of the five-port shape has no room for
+ * another byte per port. UF_PS_SET tells that the controller sent them;
+ * it does so only when the inform claims them in switch_caps.stp_caps.
+ */
+#define UF_PS_BPDU_GUARD 0x04	/* a BPDU switches the port off */
+#define UF_PS_EDGE	0x08	/* edge port */
+#define UF_PS_AUTOEDGE	0x10	/* edge port unless a BPDU arrives */
+#define UF_PS_SET	0x20
+#define UF_PS_MASK	0x3c
 
 /* Spanning tree as the controller wants it; UNSET when it sent nothing */
 #define UF_STP_UNSET	0
@@ -104,6 +117,7 @@ struct uf_sport {
 	uint8_t egress[3];	/* kbit/s, big endian, 0 = no limit */
 	uint8_t half;
 	uint16_t speed;
+	uint8_t stp_bits;	/* UF_PS_* */
 	uint8_t opmode;		/* UF_OP_* */
 	uint8_t mirror_src;	/* mirror_port: the UniFi port whose traffic is copied */
 	char name[UF_NAME_LEN];
@@ -153,7 +167,7 @@ struct uf_plan {
 #if UF_POE_PORTS
 	uf_pmask_t poe_off;	/* PoE switched off by the controller */
 #endif
-	uint8_t link[UF_NPORTS];	/* UF_LK_* */
+	uint8_t link[UF_NPORTS];	/* UF_LK_* and UF_PS_* */
 	uf_pmask_t stp_off;		/* ports kept out of the spanning tree */
 	struct uf_misc m;
 	uf_pmask_t isolated;		/* ports that only reach ports outside this set */

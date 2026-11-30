@@ -43,6 +43,10 @@ struct uf_tport {
 #define UF_CAP_EGRESS	0x20
 #define UF_CAP_STP	0x40
 #define UF_FEATURE_CAPS	(UF_CAP_ISOLATION | UF_CAP_STORM | UF_CAP_EGRESS | UF_CAP_STP)
+/* switch_caps.stp_caps, named in the controller's web interface: 1 BPDU guard,
+ * 2 auto edge, 4 root guard, 8 uplink. With 1 and 2 the controller sends
+ * stp.bpdu_guard and stp.edge for every port; it sent nothing for root guard. */
+#define UF_STP_CAPS	3
 
 /* The chip temperature from which the switch reports that it is overheating */
 #ifndef UF_OVERHEAT_C

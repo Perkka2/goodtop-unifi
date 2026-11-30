@@ -138,6 +138,12 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   in both directions (`rx_multicast`, `rx_broadcast`, `tx_multicast`, `tx_broadcast`), and the chip
   temperature. `overheating` is true from `UF_OVERHEAT_C` (100 °C). `rx_dropped` and `tx_dropped`
   are always 0: which counter of the chip counts drops is not known.
+- `switch.port.N.stp.bpdu_guard` and `switch.port.N.stp.edge` (auto, enabled, disabled) set the BPDU
+  guard and the edge flags of the port in the firmware's spanning tree. The controller sends them
+  for every port because the inform claims `switch_caps.stp_caps` 3 (BPDU guard and auto edge). A
+  port that the guard had switched off runs again when the guard is taken away. Root guard is not
+  claimed: the controller sent nothing for it. In the plan the settings share the byte of the
+  forced link, since the flash record of the five-port shape has no room for more.
 - Port mirroring: `switch.port.N.opmode=mirror` with `switch.port.N.mirror_port=M` makes port N the
   monitor port for everything port M receives and sends. One session, which is what the inform
   claims with `switch_caps.max_mirror_sessions`. The port is reported with `op_mode` `mirror`.

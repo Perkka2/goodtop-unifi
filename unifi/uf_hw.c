@@ -444,7 +444,7 @@ void uh_telemetry(void) __banked
 		 * for a forced link the setting is reported */
 		uf_tele.forced[h_i] = 0;
 		t->full_duplex = t->up;
-		if (uf_live.nv != 0xff && uf_live.link[h_i] != UF_LK_AUTO) {
+		if (uf_live.nv != 0xff && (uf_live.link[h_i] & UF_LK_MASK) != UF_LK_AUTO) {
 			uf_tele.forced[h_i] = 1;
 			if (!(uf_live.link[h_i] & UF_LK_FULL))
 				t->full_duplex = 0;
@@ -694,6 +694,42 @@ static void apply_misc(void)
 	}
 }
 
+/* BPDU guard and edge of each port, when the controller sent them. Only a
+ * change reaches the spanning tree. Root guard is left as the startup
+ * configuration has it. */
+static void apply_stp_ports(void)
+{
+	for (h_i = 0; h_i < UF_NPORTS; h_i++) {
+		h_l = log_port(h_i + 1);
+		if (h_l == 0xff)
+			continue;
+		h_want = uf_plan.link[h_i] & UF_PS_MASK;
+		if (!(h_want & UF_PS_SET))
+			continue;
+		if (uf_live.nv != 0xff) {
+			h_have = uf_live.link[h_i] & UF_PS_MASK;
+			if (h_have == h_want)
+				continue;
+		}
+		h_have = stp_pflags[h_l] & ~(STP_PF_ADMEDGE | STP_PF_AUTOEDGE | STP_PF_OPEREDGE | STP_PF_BPDUGUARD);
+		if (h_want & UF_PS_EDGE)
+			h_have |= STP_PF_ADMEDGE | STP_PF_OPEREDGE;
+		if (h_want & UF_PS_AUTOEDGE)
+			h_have |= STP_PF_AUTOEDGE;
+		h_chg = 0;
+		if (h_want & UF_PS_BPDU_GUARD) {
+			h_have |= STP_PF_BPDUGUARD;
+		} else if (h_have & STP_PF_TRIPPED) {
+			/* the guard had switched the port off: without it the port runs again */
+			h_have &= ~STP_PF_TRIPPED;
+			h_chg = 1;
+		}
+		stp_pflags[h_l] = h_have;
+		if (h_chg && stp_enabled)
+			stp_port_admin(h_l);
+	}
+}
+
 static __xdata uint16_t h_iso, h_all, h_st;
 /* A rate for the bandwidth and storm functions. Built and tested a byte at a
  * time (low byte first): 32-bit expressions cost internal RAM. */
@@ -879,12 +915,12 @@ uint8_t uh_apply(void) __banked
 		if (machine.is_sfp[h_l])
 			continue;
 		/* Only touch the PHY on a change: forcing autoneg again drops the link */
-		h_want = uf_plan.link[ap_i];
+		h_want = uf_plan.link[ap_i] & UF_LK_MASK;
 		if (!(uf_plan.enable & ap_bit))
 			h_want = PHY_OFF;
 		h_have = UF_LK_AUTO;
 		if (uf_live.nv != 0xff) {
-			h_have = uf_live.link[ap_i];
+			h_have = uf_live.link[ap_i] & UF_LK_MASK;
 			if (!(uf_live.enable & ap_bit))
 				h_have = PHY_OFF;
 		}
@@ -910,6 +946,7 @@ uint8_t uh_apply(void) __banked
 		}
 	}
 	apply_misc();
+	apply_stp_ports();
 	apply_limits();
 	apply_mirror();
 #if UF_POE_PORTS && defined(POE_PRESENT)

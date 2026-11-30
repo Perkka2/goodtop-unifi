@@ -253,7 +253,7 @@ static void pending_and_adoption(void)
 			    "{\"mac\":\"02:c1:03:00:00:02\",\"vlan\":20}]},{\"port_idx\":4,"));
 	CHECK(strstr(plain, "\"mac_table\":[{\"mac\":\"a8:20:66:35:07:5c\",\"vlan\":4094}]}"));
 	CHECK(strstr(plain, "\"autoneg\":true,\"mac_table\":[]},{\"port_idx\":2,"));
-	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"max_mirror_sessions\":1,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
+	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"stp_caps\":3,\"max_mirror_sessions\":1,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
 	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"overheating\":false,\"state\":"));
 	/* port 5 has a forced link, the others autonegotiate */
 	CHECK(strstr(plain, "\"port_idx\":5,") && strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":")

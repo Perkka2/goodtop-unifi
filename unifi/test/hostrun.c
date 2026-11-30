@@ -77,7 +77,7 @@ void uh_telemetry(void)
 		uf_tele.p[i].up = i == 0;
 		uf_tele.p[i].speed = i == 0 ? 1000 : 0;
 		uf_tele.p[i].full_duplex = 1;
-		uf_tele.forced[i] = uf_live.link[i] != 0;
+		uf_tele.forced[i] = (uf_live.link[i] & UF_LK_MASK) != 0;
 	}
 }
 void uh_reboot(void) { printf("[%4u] reboot\n", uh_uptime()); }
@@ -103,7 +103,9 @@ uint8_t uh_apply(void)
 	for (int i = 0; i < uf_plan.nv; i++)
 		printf("        vid %u member %02x tagged %02x\n", uf_plan.vid[i], uf_plan.member[i], uf_plan.tagged[i]);
 	for (int i = 0; i < UF_NPORTS; i++)
-		printf("        port %d pvid %u link %02x\n", i + 1, uf_plan.pvid[i], uf_plan.link[i]);
+		printf("        port %d pvid %u link %02x%s%s%s\n", i + 1, uf_plan.pvid[i], uf_plan.link[i] & UF_LK_MASK,
+		       (uf_plan.link[i] & UF_PS_BPDU_GUARD) ? " bpdu-guard" : "", (uf_plan.link[i] & UF_PS_EDGE) ? " edge" : "",
+		       (uf_plan.link[i] & UF_PS_AUTOEDGE) ? " auto-edge" : "");
 	printf("        stp off ports %03x isolated %03x\n", uf_plan.stp_off, uf_plan.isolated);
 	if (uf_plan.mirror_dst)
 		printf("        port %u mirrors port %u\n", uf_plan.mirror_dst, uf_plan.mirror_src);

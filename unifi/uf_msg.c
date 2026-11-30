@@ -410,6 +410,8 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 	/* vlan_caps 7 is what the controller assumes without switch_caps */
 	lit(",\"switch_caps\":{\"feature_caps\":");
 	u32(UF_FEATURE_CAPS);
+	lit(",\"stp_caps\":");
+	u32(UF_STP_CAPS);
 	lit(",\"max_mirror_sessions\":1,\"vlan_caps\":7}");
 	key("locating"); bool_(uf_tele.locating);
 	if (uf_tele.temp) {

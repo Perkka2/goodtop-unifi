@@ -39,6 +39,7 @@ set from UniFi were checked. Mirrored traffic and the roll back were not.
 | Overheat flag | `overheating` is true when the chip is at 100 °C or more. |
 | Local PoE changes | The console commands and the PoE page show a note while a controller manages the switch. The controls are not locked. |
 | Rejected configurations | The log names the line that was rejected. |
+| BPDU guard and edge port | `stp.bpdu_guard` and `stp.edge` of a port are applied to the firmware's spanning tree. The inform claims `stp_caps` 3. Host tests and simulator only. |
 
 Link aggregation: the controller answers `TooManyAggregate` when a port is put in an aggregate,
 because the inform claims no `max_aggregate_sessions`. So the setting cannot get the switch stuck.
@@ -50,12 +51,12 @@ The firmware already has the function. The work is in the agent.
 
 | Feature | Controller | Firmware | Test | Notes |
 |---|---|---|---|---|
-| Flow control | Seen: `switch.port.N.flowctrl`, from the global switch settings | To check: whether pause frames can be set per port | Simulator, free port | Small if the firmware can set it. |
+| Flow control | Seen: `switch.port.N.flowctrl`, from the global switch settings | No. The firmware reads if pause was negotiated and cannot set it. The PHY always advertises pause. | | Needs new firmware work first. |
 | Management VLAN | Seen: `switch.managementvlan`, and the agent already reads the key | Has a management VLAN | Simulator first. Risky on the switch | Listed as "Not available" in the README. The network of the management VLAN is set per device in UniFi. |
 | Static address, gateway and DNS from the controller | Seen: `netconf.N.ip`, `netconf.N.netmask`, `route.N.gateway`, `resolv.nameserver.N.ip` | `ip`, `gw`, `netmask`, `dns` | Simulator first. Risky on the switch | Today the address comes from DHCP or the startup configuration only. |
 | Link aggregation | Seen: `switch.port.N.opmode=aggregate` and `switch.port.N.lag=<group>` on every member, when the inform claims `max_aggregate_sessions` and the LACP bit (`0x2000`) | `lag`, `laghash`, `lacp` | Simulator for the keys. Needs equipment for traffic: a second device that does LACP on two ports | UniFi shows an aggregate as one port; the port report has to match. |
 | SFP+ module data | Field names found in the web interface code: `sfp_vendor`, `sfp_part`, `sfp_serial`, `sfp_rev`, `sfp_compliance`, `sfp_temperature`, `sfp_voltage`, `sfp_current`, `sfp_txpower`, `sfp_rxpower`. Not yet sent to the controller | `sfp` reads the module | Simulator for the display. Needs equipment: an SFP+ module | The SFP+ port itself is not tested with a module either. |
-| Drop counters | `rx_dropped` and `tx_dropped` are sent as 0 | The chip counter is not identified. Counter 20 moves on ports with traffic and is a candidate | Free port | |
+| Drop counters | `rx_dropped` and `tx_dropped` are sent as 0 | The chip counter is not identified. In the counter layout of other Realtek switch chips, counter 8 is the discards on the way out and counter 9 the discards on the way in; on the switch counter 8 was 20 on the uplink port and 0 on an access point port. Not confirmed. | Free port, with traffic that the switch must drop | |
 | Second time server, syslog level | Seen: `ntpclient.N.server`, `syslog.level` | To check | Simulator | Minor. Only the first server is used today. |
 
 ## Checked on 30 Nov 2026

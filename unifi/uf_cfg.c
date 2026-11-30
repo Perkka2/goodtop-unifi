@@ -14,6 +14,9 @@
  *   switch.stp.version=rstp|stp|disabled  .priority=<n*4096>
  *   switch.port.<P>.stp.port_mode=enabled|disabled
  *     (both only when the inform has UF_CAP_STP in switch_caps.feature_caps)
+ *   switch.port.<P>.stp.bpdu_guard=enabled|disabled
+ *   switch.port.<P>.stp.edge=auto|enabled|disabled
+ *     (both only when the inform has them in switch_caps.stp_caps)
  *   switch.port.<P>.isolation=enabled                      (UF_CAP_ISOLATION)
  *   switch.port.<P>.egress_rate_limit_kbps=<64..9999999>   (UF_CAP_EGRESS)
  *   switch.port.<P>.stormctrl.status=enabled  .type=rate|level
@@ -419,6 +422,16 @@ static void sys_port_line(void)
 		sp->half = val_is("disabled");
 	} else if (key_rest_is("stp.port_mode")) {
 		sp->stp_off = val_is("disabled");
+	} else if (key_rest_is("stp.bpdu_guard")) {
+		sp->stp_bits |= UF_PS_SET;
+		if (val_is("enabled"))
+			sp->stp_bits |= UF_PS_BPDU_GUARD;
+	} else if (key_rest_is("stp.edge")) {
+		sp->stp_bits |= UF_PS_SET;
+		if (val_is("enabled"))
+			sp->stp_bits |= UF_PS_EDGE;
+		else if (val_is("auto"))
+			sp->stp_bits |= UF_PS_AUTOEDGE;
 	} else if (key_rest_is("isolation")) {
 		sp->isolated = val_is("enabled");
 	} else if (key_rest_is("egress_rate_limit_kbps")) {
@@ -690,6 +703,7 @@ uint8_t uf_plan_build(void) UF_BANKED
 		uf_plan.link[p_j] = uf_sys.p[p_j].half ? m : (m | UF_LK_FULL);
 	}
 	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
+		uf_plan.link[p_j] |= uf_sys.p[p_j].stp_bits;
 		if (uf_sys.p[p_j].stp_off)
 			uf_plan.stp_off |= UF_PBIT(p_j);
 		if (uf_sys.p[p_j].isolated)
