@@ -832,16 +832,20 @@ static void apply_mirror(void)
 	port_mirror_set(h_l, h_mem, h_mem);
 }
 
+/* The loop variables of uh_apply(). File variables: as locals the compiler
+ * keeps them in registers and saves them in internal RAM across the calls. */
+static __xdata uint8_t ap_i;
+static __xdata uf_pmask_t ap_bit;
+static __xdata uint16_t ap_t0;
+
 uint8_t uh_apply(void) __banked
 {
-	__xdata uint8_t i;
-	__xdata uf_pmask_t bit;
-	__xdata uint16_t t0 = ticks16();
+	ap_t0 = ticks16();
 
 	/* 1. VLANs in the plan */
-	for (i = 0; i < uf_plan.nv; i++) {
-		h_vid = uf_plan.vid[i];
-		vlan_write(uf_plan.member[i], uf_plan.tagged[i]);
+	for (ap_i = 0; ap_i < uf_plan.nv; ap_i++) {
+		h_vid = uf_plan.vid[ap_i];
+		vlan_write(uf_plan.member[ap_i], uf_plan.tagged[ap_i]);
 	}
 	/* 2. Copper membership of VLANs no longer in the plan. Before the first
 	 * apply of a boot every VLAN is checked, later only the ones applied last. */
@@ -854,34 +858,34 @@ uint8_t uh_apply(void) __banked
 				vlan_write(0, 0);
 		}
 	} else {
-		for (i = 0; i < uf_live.nv; i++) {
-			h_vid = uf_live.vid[i];
+		for (ap_i = 0; ap_i < uf_live.nv; ap_i++) {
+			h_vid = uf_live.vid[ap_i];
 			if (!in_plan())
 				vlan_write(0, 0);
 		}
 	}
 	/* 3. Port settings */
-	for (i = 0; i < UF_NPORTS; i++) {
-		bit = UF_PBIT(i);
-		h_l = log_port(i + 1);
+	for (ap_i = 0; ap_i < UF_NPORTS; ap_i++) {
+		ap_bit = UF_PBIT(ap_i);
+		h_l = log_port(ap_i + 1);
 		if (h_l == 0xff)
 			continue;
-		port_pvid_set(h_l, uf_plan.pvid[i]);
-		if (uf_plan.has_name & bit) {
-			memcpy(port_names[h_l], uf_plan.name[i], PORT_NAME_SIZE);
+		port_pvid_set(h_l, uf_plan.pvid[ap_i]);
+		if (uf_plan.has_name & ap_bit) {
+			memcpy(port_names[h_l], uf_plan.name[ap_i], PORT_NAME_SIZE);
 			port_names[h_l][PORT_NAME_SIZE - 1] = 0;
 		}
 		/* An SFP+ port has no copper PHY to switch off */
 		if (machine.is_sfp[h_l])
 			continue;
 		/* Only touch the PHY on a change: forcing autoneg again drops the link */
-		h_want = uf_plan.link[i];
-		if (!(uf_plan.enable & bit))
+		h_want = uf_plan.link[ap_i];
+		if (!(uf_plan.enable & ap_bit))
 			h_want = PHY_OFF;
 		h_have = UF_LK_AUTO;
 		if (uf_live.nv != 0xff) {
-			h_have = uf_live.link[i];
-			if (!(uf_live.enable & bit))
+			h_have = uf_live.link[ap_i];
+			if (!(uf_live.enable & ap_bit))
 				h_have = PHY_OFF;
 		}
 		if (h_want != h_have) {
@@ -910,26 +914,34 @@ uint8_t uh_apply(void) __banked
 	apply_mirror();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
-	for (i = 0; i < UF_POE_PORTS; i++) {
-		bit = UF_PBIT(i);
-		if ((uf_plan.poe_off & bit) != (uf_live.nv == 0xff ? 0 : (uf_live.poe_off & bit)))
-			poe_port_set(i, (uf_plan.poe_off & bit) ? 0 : 1);
+	for (ap_i = 0; ap_i < UF_POE_PORTS; ap_i++) {
+		ap_bit = UF_PBIT(ap_i);
+		h_mem = uf_plan.poe_off & ap_bit;
+		h_tag = 0;
+		if (uf_live.nv != 0xff)
+			h_tag = uf_live.poe_off & ap_bit;
+		if (h_mem != h_tag) {
+			h_want = 1;
+			if (h_mem)
+				h_want = 0;
+			poe_port_set(ap_i, h_want);
+		}
 	}
 #endif
 	/* 4. Read back */
-	for (i = 0; i < uf_plan.nv; i++) {
-		h_vid = uf_plan.vid[i];
-		if (!vlan_check(uf_plan.member[i], uf_plan.tagged[i]))
+	for (ap_i = 0; ap_i < uf_plan.nv; ap_i++) {
+		h_vid = uf_plan.vid[ap_i];
+		if (!vlan_check(uf_plan.member[ap_i], uf_plan.tagged[ap_i]))
 			return UF_AE_VERIFY;
 	}
-	for (i = 0; i < UF_NPORTS; i++) {
-		h_l = log_port(i + 1);
-		if (h_l != 0xff && port_pvid_get(h_l) != uf_plan.pvid[i])
+	for (ap_i = 0; ap_i < UF_NPORTS; ap_i++) {
+		h_l = log_port(ap_i + 1);
+		if (h_l != 0xff && port_pvid_get(h_l) != uf_plan.pvid[ap_i])
 			return UF_AE_VERIFY;
 	}
-	t0 = ticks16() - t0;
-	if (t0 > uf_t_apply_max)
-		uf_t_apply_max = t0;
+	ap_t0 = ticks16() - ap_t0;
+	if (ap_t0 > uf_t_apply_max)
+		uf_t_apply_max = ap_t0;
 	return UF_AE_NONE;
 }
 

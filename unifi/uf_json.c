@@ -246,11 +246,13 @@ uint8_t uf_json_scan(UF_X uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED
 /* Decimal into a 4-byte big-endian accumulator: no 32-bit temporaries */
 static UF_X uint8_t u_acc[4];
 static UF_X uint16_t u_i, u_end, u_c;
-static UF_X uint8_t u_j;
+static UF_X uint8_t u_j, u_d;
 
-static uint8_t mul10_add(UF_X uint8_t d)
+/* The digit goes through u_d, not through an argument: the caller would
+ * keep it in internal RAM across the call */
+static uint8_t mul10_add(void)
 {
-	u_c = d;
+	u_c = u_d;
 	for (u_j = 4; u_j--; ) {
 		u_c += (uint16_t)u_acc[u_j] * 10;
 		u_acc[u_j] = (uint8_t)u_c;
@@ -261,19 +263,17 @@ static uint8_t mul10_add(UF_X uint8_t d)
 
 uint32_t uf_json_uint(UF_X const uint8_t * UF_X p, UF_X uint8_t k, UF_X uint8_t drop) UF_BANKED
 {
-	UF_X uint8_t c;
-
 	if ((uf_jv[k].type != UF_JT_LITERAL && uf_jv[k].type != UF_JT_STRING) || uf_jv[k].len <= drop || uf_jv[k].len - drop > 10)
 		return 0xffffffff;
 	u_acc[0] = u_acc[1] = u_acc[2] = u_acc[3] = 0;
 	u_end = uf_jv[k].off + uf_jv[k].len;
 	for (u_i = uf_jv[k].off; u_i < u_end; u_i++) {
-		c = p[u_i];
-		if (c < '0' || c > '9')
+		u_d = p[u_i] - '0';
+		if (u_d > 9)
 			return 0xffffffff;
 		if (u_i >= u_end - drop)
 			continue;	/* dropped digits are only checked */
-		if (!mul10_add(c - '0'))
+		if (!mul10_add())
 			return 0xffffffff;
 	}
 	if ((u_acc[0] & u_acc[1] & u_acc[2] & u_acc[3]) == 0xff)

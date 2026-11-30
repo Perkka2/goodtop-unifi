@@ -192,7 +192,8 @@ void uf_cbc_encrypt(UF_X const uint8_t * UF_X iv, UF_X uint8_t * UF_X buf, UF_X 
 
 uint16_t uf_cbc_decrypt(UF_X const uint8_t * UF_X iv, UF_X uint8_t * UF_X buf, UF_X uint16_t len) UF_BANKED
 {
-	UF_X uint8_t i, pad, bad;
+	/* File variables, not locals: see uh_apply() in uf_hw.c */
+	static UF_X uint8_t i, pad, bad;
 
 	if (!len || (len & 15))
 		return UF_CBC_BAD;
