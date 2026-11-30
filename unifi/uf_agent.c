@@ -461,6 +461,20 @@ static void apply_system(void)
 		return;
 	}
 
+	/* What a failed trial goes back to: the configuration that is live, or
+	 * for the first one after an adoption the state without any. One that
+	 * arrives during a trial does not change that. */
+	had = uf_agent.applied && uf_live.nv != 0xff;
+	if (!uf_agent.trial) {
+		if (had) {
+			uf_memcpy((UF_X uint8_t *)&a_prev, (UF_X uint8_t *)&uf_live, sizeof(uf_plan));
+			uf_memcpy((UF_X uint8_t *)a_prev_ver, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
+		} else {
+			uf_plan_default();
+			uf_memcpy((UF_X uint8_t *)&a_prev, (UF_X uint8_t *)&uf_plan, sizeof(uf_plan));
+			a_prev_ver[0] = 0;
+		}
+	}
 	err = uf_sys_parse(jstr(UF_JK_SYSTEM_CFG));
 	for (i = 0; i < uf_sys.n_unknown; i++)
 		uh_log_x("unifi: unhandled key ", uf_sys.unknown[i]);
@@ -476,13 +490,6 @@ static void apply_system(void)
 			uh_log_x("unifi: rejected line: ", uf_sys.err_text);
 		return;
 	}
-	/* What is live now is what a failed trial goes back to. A configuration
-	 * that arrives during a trial does not change that. */
-	had = uf_agent.applied && uf_live.nv != 0xff;
-	if (had && !uf_agent.trial) {
-		uf_memcpy((UF_X uint8_t *)&a_prev, (UF_X uint8_t *)&uf_live, sizeof(uf_plan));
-		uf_memcpy((UF_X uint8_t *)a_prev_ver, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
-	}
 	if (uf_sys.n_aggregate)
 		uh_log("unifi: link aggregation is not supported, ports that stay separate: ", uf_sys.n_aggregate);
 	err = uh_apply();
@@ -495,17 +502,9 @@ static void apply_system(void)
 	uf_agent.applied = 1;
 	uf_memcpy((UF_X uint8_t *)uf_self.cfgversion, (UF_X uint8_t *)a_new_ver, UF_CFGVER_LEN);
 	uh_log_x("unifi: config applied, cfgversion ", uf_self.cfgversion);
-	if (had) {
-		/* Goes to flash when the controller has answered with it */
-		uf_agent.trial = 1;
-		uf_agent.trial_since = a_now;
-	} else {
-		/* Keep it for the next boot */
-		uf_memcpy((UF_X uint8_t *)uf_state.cfgversion, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
-		uf_state.flags |= UF_SF_PLAN;
-		if (!uf_store_commit())
-			uh_log("unifi: could not store the applied config", 0);
-	}
+	/* Goes to flash when the controller has answered with it */
+	uf_agent.trial = 1;
+	uf_agent.trial_since = a_now;
 	schedule(1);
 }
 
@@ -602,7 +601,7 @@ static void upgrade(void)
  * boot code, so the switch restarts. */
 static void download_done(UF_X uint8_t result)
 {
-	if (result == UF_XR_CONNECT)
+	if (result == UF_XR_CONNECT || (result != UF_XR_OK && !uf_upg.err && !uf_resp.hdr_bytes))
 		uf_upg.err = UF_UE_CONNECT;
 	if (uf_upg_finish()) {
 		/* The new firmware reports its own version */
@@ -615,7 +614,9 @@ static void download_done(UF_X uint8_t result)
 		return;
 	}
 	uh_log("unifi: firmware download failed, reason ", uf_upg.err);
-	if (uf_upg.err == UF_UE_NOT_OURS && a_up_ver[0])
+	/* Nothing of an image of ours was seen: for a request that names a
+	 * version this is the controller's own firmware, as before */
+	if (!uf_upg.open && a_up_ver[0])
 		upgrade_in_name();
 	else
 		schedule(1);

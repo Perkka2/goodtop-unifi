@@ -116,6 +116,8 @@ static void boot(void)
 	uf_agent.discovery = 1;
 }
 
+static void lose_controller(void);
+
 static char setparam_adopt[4096];
 static char setparam_cfg[8192];
 
@@ -222,6 +224,7 @@ static void discovery_golden(void)
 
 static void pending_and_adoption(void)
 {
+	uint8_t nonce0;
 	fk_reset_flash();
 	fk_uptime = 100;
 	fk_log[0] = 0;
@@ -320,8 +323,25 @@ static void pending_and_adoption(void)
 	CHECK(strstr(plain, "\"state\":2"));
 	CHECK(strstr(plain, "\"cfgversion\":\"?\""));
 	CHECK(strstr(plain, "\"time\":"));
-	/* full provisioning under GCM */
+	/* The first configuration is on trial too: if the controller is not
+	 * heard after it, the switch goes back to having none, and flash never
+	 * had it */
 	fk_uplink = 1;
+	respond(setparam_cfg, 2);
+	CHECK(uf_agent.trial);
+	CHECK(!(uf_state.flags & UF_SF_PLAN));
+	lose_controller();
+	CHECK(!uf_agent.trial);
+	CHECK_EQ(fk_applied.nv, 1);
+	CHECK_EQ(fk_applied.member[0], UF_PALL);
+	CHECK_EQ(uf_self.cfgversion[0], 0);
+	CHECK(!(uf_state.flags & UF_SF_PLAN));
+	CHECK(uf_self.adopted);
+	CHECK(run_until_busy(40));
+	CHECK(take_request(authkey) > 0);
+	fk_apply_count = 0;
+	nonce0 = last_iv[15];
+	/* full provisioning under GCM */
 	respond(setparam_cfg, 2);
 	CHECK_EQ(fk_apply_count, 1);
 	CHECK_EQ(fk_applied.nv, 2);
@@ -332,8 +352,10 @@ static void pending_and_adoption(void)
 	CHECK(run_until_busy(3));
 	CHECK(take_request(authkey) > 0);
 	CHECK(strstr(plain, "\"cfgversion\":\"7066c2ce192f33b9\""));
-	CHECK_EQ(last_iv[15], 1);
+	CHECK_EQ(last_iv[15], nonce0 + 1);
 	respond("{\"_type\":\"noop\",\"interval\":30,\"server_time_in_utc\":\"1792158600000\"}", 2);
+	CHECK(!uf_agent.trial);
+	CHECK(uf_state.flags & UF_SF_PLAN);
 	CHECK_EQ(uf_agent.interval, 30);
 	CHECK_EQ(uf_agent.next_inform, fk_uptime + 30);
 }
@@ -555,6 +577,7 @@ static void lose_controller(void)
 static void trial_and_rollback(void)
 {
 	int applies;
+	uint8_t rb = uf_agent.n_rollback;
 
 	/* confirmed by the next answer of the controller */
 	push_cfg("bbbbbbbbbbbbbbb1", "");
@@ -566,7 +589,7 @@ static void trial_and_rollback(void)
 	confirm_cfg();
 	CHECK(log_has("config confirmed"));
 	CHECK_STR(uf_state.cfgversion, "bbbbbbbbbbbbbbb1");
-	CHECK_EQ(uf_agent.n_rollback, 0);
+	CHECK_EQ(uf_agent.n_rollback, rb + 0);
 
 	/* the controller is gone after the next one: back to the one before */
 	push_cfg("bbbbbbbbbbbbbbb2", "switch.vlan.2.id=2\\nswitch.vlan.2.mode=tagged\\n");
@@ -575,7 +598,7 @@ static void trial_and_rollback(void)
 	fk_log[0] = 0;
 	lose_controller();
 	CHECK(!uf_agent.trial);
-	CHECK_EQ(uf_agent.n_rollback, 1);
+	CHECK_EQ(uf_agent.n_rollback, rb + 1);
 	CHECK(log_has("no contact with the controller since config bbbbbbbbbbbbbbb2"));
 	CHECK(log_has("earlier config applied again, cfgversion bbbbbbbbbbbbbbb1"));
 	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb1");
@@ -587,7 +610,7 @@ static void trial_and_rollback(void)
 	CHECK(strstr(plain, "\"cfgversion\":\"bbbbbbbbbbbbbbb1\""));
 	CHECK(uf_agent.trial);
 	lose_controller();
-	CHECK_EQ(uf_agent.n_rollback, 2);
+	CHECK_EQ(uf_agent.n_rollback, rb + 2);
 	CHECK_EQ(fk_applied.nv, 1);
 	applies = fk_apply_count;
 	fk_log[0] = 0;
@@ -981,6 +1004,17 @@ static void firmware_upgrade(void)
 	serve("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\n", (const uint8_t *)"not found", 9, 9);
 	CHECK(log_has("firmware download failed, reason 7"));
 	CHECK_EQ(fk_fw_opens, opens);
+	/* with a version in the request that is the controller's own firmware,
+	 * which is an upgrade in name whether or not the file can be had */
+	ask_upgrade("\"version\":\"7.1.25\",\"url\":\"http://192.0.2.1:8080/dl/gone.bin\"");
+	CHECK(run_until_busy(2));
+	serve("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\n", (const uint8_t *)"not found", 9, 9);
+	CHECK_STR(uf_state.fwver, "7.1.25");
+	/* the connection is refused after the attempt started */
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	uf_agent_done(UF_XR_ABORT);
+	CHECK(log_has("firmware download failed, reason 8"));
 
 	/* no web server there */
 	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");

@@ -32,7 +32,7 @@ struct uf_upg {
 	uint8_t ip[4];
 	uint16_t port;
 	uint16_t req_len;	/* length of the request uf_upg_begin() wrote */
-	uint8_t open;		/* the header was accepted and the staging area is ours */
+	uint8_t open;		/* the answer starts like an image of this firmware */
 	uint32_t got;		/* image bytes taken */
 	uint16_t crc;
 	uint8_t mark;		/* bytes of the marker matched; all of them once found */

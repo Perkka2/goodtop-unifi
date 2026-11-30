@@ -110,15 +110,15 @@ uint8_t uf_upg_begin(UF_X uint8_t * UF_X buf, UF_X const char * UF_X url) UF_BAN
 }
 
 static UF_X const uint8_t * UF_X d_p;
+static UF_X const uint8_t * UF_X s_p;
 static UF_X uint16_t d_n;
 
 /* Checksum and marker search over the d_n bytes at d_p */
 static void scan(void)
 {
-	UF_X const uint8_t * UF_X p = d_p;
-
+	s_p = d_p;
 	for (u_i = 0; u_i < d_n; u_i++) {
-		u_c = *p++;
+		u_c = *s_p++;
 		u_v = uf_upg.crc ^ u_c;
 		u_v = (u_v >> 4) ^ crc_tab[u_v & 15];
 		uf_upg.crc = (u_v >> 4) ^ crc_tab[u_v & 15];
@@ -150,8 +150,9 @@ static void take(void)
 		d_n = u_n - 1;
 		d_p++;
 		uf_upg.got++;
-		uf_upg.open = 1;
 	}
+	if (uf_upg.got >= 2)
+		uf_upg.open = 1;
 	if (!d_n)
 		return;
 	if (d_n > UF_UPG_SIZE - uf_upg.got) {

@@ -155,11 +155,20 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   uplink. A DHCP lease is asked for again in the new VLAN. The controller sends the VLAN of the
   "network override" of the device, tagged on every port.
 - Both are part of the plan: on trial like the rest, in the agent's flash record, and applied at
-  start-up after the startup configuration, which is not changed. The first apply of a boot only
-  sets a static address or a management VLAN other than 1; DHCP and VLAN 1 leave the startup
-  configuration as it is.
+  start-up after the startup configuration, which is not changed. DHCP and VLAN 1 in a plan mean
+  that the controller sets nothing, and the startup configuration decides. What the firmware had
+  (address, netmask, gateway, name servers, the static fallback of the DHCP client, the management
+  VLAN) is saved when the controller first sets its own, and put back when the plan returns to
+  DHCP or VLAN 1, also by a rollback or `unifi forget`.
+- They are applied last, after the read-back of the VLAN table: when that fails, the address and
+  the management VLAN are as before.
+- A `unifi` line in the startup configuration does not start the agent before the last line of
+  that file has run, so no later `ip` or `vlan` line undoes the stored plan.
 - The flash record is 1024 bytes for every port shape. A five-port build still reads the
-  512-byte record of earlier builds, with its plan.
+  512-byte record of earlier builds, with its plan. The other direction does not work: an earlier
+  five-port build takes the larger record for data that is not its own and never writes to
+  flash, so it cannot be adopted. No command erases the two sectors; a downgrade of a five-port
+  switch needs them erased with a programmer.
 - Port mirroring: `switch.port.N.opmode=mirror` with `switch.port.N.mirror_port=M` makes port N the
   monitor port for everything port M receives and sends. One session, which is what the inform
   claims with `switch_caps.max_mirror_sessions`. The port is reported with `op_mode` `mirror`.
@@ -168,7 +177,8 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
   configuration is applied again, and the switch reports the earlier cfgversion, so the controller
   sends the new one again. A configuration that went this way twice is refused until it changes or
   the switch restarts (`unifi status`: config error 12). A restart during the trial also comes up
-  with the earlier configuration. The first configuration after an adoption has no trial.
+  with the earlier configuration. The first configuration after an adoption is on trial too:
+  what it goes back to is the switch without a configuration from the controller.
 - A rejected configuration is logged with its error, the line number and the start of the line.
 - Clients: the learned entries of the address table go into the `mac_table` of their port, as
   `mac` and `vlan`; the controller works out the uptime itself. A report carries at most
@@ -187,8 +197,8 @@ An upgrade request (`_type` `upgrade`, GCM-authenticated, adopted) is handled by
 - `http://a.b.c.d[:port]/path`: the agent fetches it (`uf_upg.c`). This is what the controller sends
   for a custom upgrade (`cmd/devmgr` with `upgrade-external`), with `version` `unknown`. The inform
   cycle pauses for the download; the request for the image is built in the shared buffer.
-- Anything else (https, a host name), or a download that turns out not to be an image of this
-  firmware: nothing is installed. When the request names a version, it is stored in flash and
+- Anything else (https, a host name), or a download that does not start like an image of this
+  firmware or cannot be had at all: nothing is installed. When the request names a version, it is stored in flash and
   reported from then on, so the controller does not repeat the request. Forget and the factory
   reset return to the built-in `UNIFI_VERSION`.
 
@@ -249,7 +259,9 @@ of the agent download a real image from a local web server, and the staged copy 
   sends `opmode=aggregate` anyway, the configuration is accepted, the ports keep switching on their
   own and the log says so.
 - The external RAM is 79 % used with the ten-port PoE shape (about 10.5 KiB free).
-- `uf_cfg.c` is in BANK4; BANK5 has no room for it.
+- `uf_cfg.c` is in BANK4 and `uf_upg.c` in BANK3; BANK5 has no room for them.
+- A web update and a download from the controller at the same time write the same staging
+  area. Neither is installed then: the boot code checks the checksum of what it finds.
 
 ## Flash backup without a programmer
 

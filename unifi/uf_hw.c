@@ -965,50 +965,85 @@ static __xdata uf_pmask_t ap_bit;
 static __xdata uint16_t ap_t0;
 
 /*
- * The management VLAN and the address of the switch. Only a change reaches
- * the firmware, and the first apply of a boot only sets what the controller
- * has moved away from VLAN 1 and DHCP: until then the startup configuration
- * decides. The VLAN table is written before this runs. After a change of
+ * The management VLAN and the address of the switch.
+ *
+ * VLAN 1 and DHCP in a plan mean "nothing set by the controller": the
+ * startup configuration decides then. So what the firmware had is saved
+ * when the controller first moves away from it, and put back when the plan
+ * returns to VLAN 1 or to DHCP, also by a rollback or a forget. For a DHCP
+ * client that is its static fallback address, which dhcp_start() would
+ * otherwise take from the address the controller had set.
+ *
+ * Runs after the VLAN table is written and read back. After a change of
  * the management VLAN a DHCP lease is asked for again, in the new VLAN.
  */
+static __xdata uint8_t nb_vlan_saved, nb_ip_saved, nb_dhcp;
+static __xdata uint16_t nb_vlan;
+static __xdata uint8_t nb_ip[4], nb_mask[4], nb_gw[4], nb_dns[8];
+
 static void apply_net(void)
 {
-	static __xdata uint8_t first, moved;
+	static __xdata uint8_t moved;
 
-	first = uf_live.nv == 0xff;
 	h_chg = 0;
-	if (first) {
-		if (uf_plan.mgmt_vlan != 1)
-			h_chg = 1;
-	} else if (uf_plan.mgmt_vlan != uf_live.mgmt_vlan) {
-		h_chg = 1;
+	h_vid = management_vlan;
+	if (uf_plan.mgmt_vlan != 1) {
+		if (!nb_vlan_saved) {
+			nb_vlan = management_vlan;
+			nb_vlan_saved = 1;
+		}
+		h_vid = uf_plan.mgmt_vlan;
+	} else if (nb_vlan_saved) {
+		nb_vlan_saved = 0;
+		h_vid = nb_vlan;
 	}
 	moved = 0;
-	if (h_chg && uf_plan.mgmt_vlan != management_vlan) {
+	if (h_vid != management_vlan) {
 		port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
-		management_vlan = uf_plan.mgmt_vlan;
+		management_vlan = h_vid;
 		port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
 		moved = 1;
 	}
 	if (uf_plan.net.fixed) {
-		h_chg = first;
-		if (memcmp(&uf_plan.net, &uf_live.net, sizeof(uf_plan.net)))
-			h_chg = 1;
-		if (!h_chg)
+		/* uf_live has no address before the first apply of a boot */
+		if (!memcmp(&uf_plan.net, &uf_live.net, sizeof(uf_plan.net)))
 			return;
+		if (!nb_ip_saved) {
+			nb_ip_saved = 1;
+			nb_dhcp = dhcp_state.state != DHCP_OFF;
+			memset(nb_ip, 0, 4);
+			memset(nb_mask, 0, 4);
+			memset(nb_gw, 0, 4);
+			if (!nb_dhcp) {
+				memcpy(nb_ip, (__xdata void *)uip_hostaddr, 4);
+				memcpy(nb_mask, (__xdata void *)uip_netmask, 4);
+				memcpy(nb_gw, (__xdata void *)uip_draddr, 4);
+			} else if (dhcp_state.fb_valid) {
+				memcpy(nb_ip, dhcp_state.fb_ip, 4);
+				memcpy(nb_mask, dhcp_state.fb_mask, 4);
+				memcpy(nb_gw, dhcp_state.fb_gw, 4);
+			}
+			memcpy(nb_dns, dns_state.server, sizeof(nb_dns));
+		}
 		if (dhcp_state.state != DHCP_OFF)
 			dhcp_stop();
 		memcpy((__xdata void *)uip_hostaddr, uf_plan.net.ip, 4);
 		memcpy((__xdata void *)uip_netmask, uf_plan.net.mask, 4);
 		memcpy((__xdata void *)uip_draddr, uf_plan.net.gw, 4);
-		memcpy(dns_state.server, uf_plan.net.dns, 8);
+		memcpy(dns_state.server, uf_plan.net.dns, sizeof(uf_plan.net.dns));
 		return;
 	}
-	if (!first && uf_live.net.fixed)
-		moved = 1;
-	else if (dhcp_state.state == DHCP_OFF)
-		moved = 0;	/* a static address of the startup configuration */
-	if (moved)
+	if (nb_ip_saved) {
+		nb_ip_saved = 0;
+		memcpy((__xdata void *)uip_hostaddr, nb_ip, 4);
+		memcpy((__xdata void *)uip_netmask, nb_mask, 4);
+		memcpy((__xdata void *)uip_draddr, nb_gw, 4);
+		memcpy(dns_state.server, nb_dns, sizeof(nb_dns));
+		if (nb_dhcp)
+			dhcp_start();
+		return;
+	}
+	if (moved && dhcp_state.state != DHCP_OFF)
 		dhcp_start();
 }
 
@@ -1087,7 +1122,6 @@ uint8_t uh_apply(void) __banked
 	apply_stp_ports();
 	apply_limits();
 	apply_mirror();
-	apply_net();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
 	for (ap_i = 0; ap_i < UF_POE_PORTS; ap_i++) {
@@ -1115,6 +1149,9 @@ uint8_t uh_apply(void) __banked
 		if (h_l != 0xff && port_pvid_get(h_l) != uf_plan.pvid[ap_i])
 			return UF_AE_VERIFY;
 	}
+	/* Last, and not at all when the read-back failed: this can move the
+	 * switch out of reach, and only an applied plan is taken back */
+	apply_net();
 	ap_t0 = ticks16() - ap_t0;
 	if (ap_t0 > uf_t_apply_max)
 		uf_t_apply_max = ap_t0;
@@ -1299,8 +1336,20 @@ static void start(void)
 	uf_agent.enabled = 1;
 }
 
+/* The startup configuration has run. A "unifi" line in it does not start
+ * the agent: the stored plan must be applied after the last of its lines,
+ * or a later "ip" or "vlan" line would undo the address the plan sets. */
+static __xdata uint8_t g_booted;
+
+static void cli_start(void)
+{
+	if (g_booted)
+		start();
+}
+
 void uf_glue_autostart(void) __banked
 {
+	g_booted = 1;
 	if (!g_started && !cfg_off)
 		start();
 }
@@ -1506,13 +1555,13 @@ void uf_cli(void) __banked
 			memcpy(uf_state.ctrl_ip, ip, 4);
 			uf_state.ctrl_port = v;
 		}
-		start();
+		cli_start();
 	} else if (word_is(1, "on")) {
 		cfg_off = 0;
-		start();
+		cli_start();
 	} else if (word_is(1, "controller") && word_is(2, "auto")) {
 		ctrl_auto = 1;
-		start();
+		cli_start();
 	} else if (word_is(1, "off")) {
 		cfg_off = 1;
 		uf_agent.enabled = 0;
