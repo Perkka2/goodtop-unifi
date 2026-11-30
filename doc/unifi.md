@@ -15,28 +15,39 @@ Other switches and controller versions are not tested.
 ## Build
 
 ```
-make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI=1 UNIFI_VERSION=2.1.8.971
 ```
 
 | Option | Meaning |
 |---|---|
-| `UNIFI_MODEL` | UniFi model code reported to the controller; enables the agent (`-DUNIFI`) |
+| `UNIFI=1` | enables the agent (`-DUNIFI`) with the UniFi model of the board, see [Port shapes](#port-shapes) |
+| `UNIFI_MODEL` | a UniFi model code other than the one of the board; also enables the agent |
 | `UNIFI_VERSION` | firmware version reported (default 2.1.8.971) |
 | `UNIFI_MODEL_DISPLAY` | display name (default "Switch Flex Mini 2.5G 5") |
-| `FLASH_DUMP=1` | only the flash backup features below; implied by `UNIFI_MODEL` |
+| `FLASH_DUMP=1` | only the flash backup features below; implied by `UNIFI=1` and `UNIFI_MODEL` |
 
-The agent lives in code BANK5 (flash 0x34000-0x3FFFF). Without `UNIFI_MODEL` the build is unchanged.
+The agent lives in code BANK5 (flash 0x34000-0x3FFFF). Without `UNIFI=1` or `UNIFI_MODEL` the build is unchanged.
 
 In the default shape, UniFi ports 1-5 are the front-panel ports 1-5 (`machine.phys_to_log_port`). Other ports, the SFP+
 in particular, are not reported and keep their VLAN membership when the controller changes VLANs.
 
 ## Port shapes
 
-The UniFi model code selects the port shape. The shape is set in `unifi/uf_port.h`.
+The UniFi model code selects the port shape. The models and their shapes are listed in
+`unifi/models.mk`; the shape itself is set in `unifi/uf_port.h`.
 
-| `UNIFI_MODEL` | UniFi model | Ports reported | Necessary board |
+A board names its model in its PCB source, next to `MACHINE_CHIPSET`:
+
+```
+#define MACHINE_UNIFI_MODEL USWED37
+```
+
+`make UNIFI=1` uses that model. A board without the line needs `UNIFI_MODEL=...`. To use the agent
+on another board, add the line to its PCB source with the model whose shape fits the board.
+
+| Model code | UniFi model | Ports reported | Necessary board |
 |---|---|---|---|
-| `USWED35` (default) | USW-Flex-2.5G-5 | 5 copper ports | 5 or more copper ports |
+| `USWED35` | USW-Flex-2.5G-5 | 5 copper ports | 5 or more copper ports |
 | `USWED36` | USW-Flex-2.5G-8 | 10 | 8 copper ports and 1 SFP+ port |
 | `USWED37` | USW-Flex-2.5G-8-PoE | 10, ports 1 to 8 with PoE | 8 copper ports and 1 SFP+ port |
 

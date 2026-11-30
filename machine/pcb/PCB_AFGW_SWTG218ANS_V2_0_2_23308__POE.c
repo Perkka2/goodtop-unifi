@@ -1,5 +1,6 @@
 #define MACHINE_CHIPSET RTL8373
 #define MACHINE_POE_CHIP RTL8238C
+#define MACHINE_UNIFI_MODEL USWED37
 // The Makefile reads the three names above from this file; the included PCB
 // source supplies the definitions, MACHINE_CUSTOM_INIT among them.
 #include "PCB_AFGW_SWTG218ANS_V2_0_2_23308.c"

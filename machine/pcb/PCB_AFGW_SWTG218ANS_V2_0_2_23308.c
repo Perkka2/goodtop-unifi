@@ -1,4 +1,7 @@
 #define MACHINE_CHIPSET RTL8373
+#ifndef MACHINE_UNIFI_MODEL
+#define MACHINE_UNIFI_MODEL USWED36
+#endif
 #include "machine_defs.h"
 
 __code const struct machine machine = {

@@ -220,7 +220,7 @@ Then try again.
    ```
    docker run --rm -v "$PWD":/workspace rtlplayground-dev \
      make MACHINE=GOODTOP_GT_AFGW_SWTG218ANS CONFIG=unifi/release/gt-afgw-swtg218ans.txt \
-     UNIFI_MODEL=USWED37 UNIFI_VERSION=2.1.8.971
+     UNIFI=1 UNIFI_VERSION=2.1.8.971
    cp output/rtlplayground.bin step2-unifi.bin
    ```
 

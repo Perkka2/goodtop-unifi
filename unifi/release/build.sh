@@ -6,12 +6,12 @@
 set -eu
 MACHINE=${1:-SWTG024AS_A_V2_0_1_5C_1SFP}
 CONFIG=${2:-unifi/release/hc-swtgw215as.txt}
-MODEL=${UNIFI_MODEL:-USWED35}
+# The UniFi model is the one the board names; UNIFI_MODEL=... sets another
 VERSION=${UNIFI_VERSION:-2.1.8.971}
 cd "$(dirname "$0")/../.."
 
 make -C unifi/test
-make MACHINE="$MACHINE" CONFIG="$CONFIG" UNIFI_MODEL="$MODEL" UNIFI_VERSION="$VERSION" ${MAKE_EXTRA:-}
+make MACHINE="$MACHINE" CONFIG="$CONFIG" UNIFI=1 ${UNIFI_MODEL:+UNIFI_MODEL="$UNIFI_MODEL"} UNIFI_VERSION="$VERSION" ${MAKE_EXTRA:-}
 make -C installer ${MAKE_EXTRA_INSTALLER:-}
 
 TAG=${TAG:-$(git describe --tags --always --dirty)}

@@ -48,9 +48,9 @@ jobs:
       - name: Run the UniFi agent host tests
         run: cd branch && make -C unifi/test CC=gcc
       - name: Make project with the UniFi agent (5 ports)
-        run: cd branch && make clean && make CI=1 MACHINE="SWTG024AS_A_V2_0_1_5C_1SFP" UNIFI_MODEL=USWED35
+        run: cd branch && make clean && make CI=1 MACHINE="SWTG024AS_A_V2_0_1_5C_1SFP" UNIFI=1
       - name: Make project with the UniFi agent (10 ports with PoE, without the vendor PoE image)
-        run: cd branch && make clean && make CI=1 MACHINE="GOODTOP_GT_AFGW_SWTG218ANS" NO_POE=1 UNIFI_MODEL=USWED37
+        run: cd branch && make clean && make CI=1 MACHINE="GOODTOP_GT_AFGW_SWTG218ANS" NO_POE=1 UNIFI=1
       - name: Make main
         run: |
           ln -s ../branch/toolchain main/toolchain

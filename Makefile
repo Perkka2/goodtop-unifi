@@ -149,9 +149,23 @@ ifneq ($(FLASH_DUMP),)
 	CC_FLAGS += -DFLASH_DUMP
 endif
 
-# UniFi device emulation. The UniFi identity is separate from the hardware
-# MACHINE: e.g. make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI_MODEL=USWED35 UNIFI_VERSION=2.1.8.971
+# UniFi device emulation.
+#   make MACHINE=... UNIFI=1           the model the board names with
+#                                      MACHINE_UNIFI_MODEL in its PCB source
+#   make MACHINE=... UNIFI_MODEL=...   this model, whatever the board names
+ifneq ($(UNIFI),)
+ifeq ($(strip $(UNIFI_MODEL)),)
+UNIFI_MODEL := $(shell sed -n 's/^$Hdefine MACHINE_UNIFI_MODEL //p' $(MACHINE_SRC) 2>/dev/null | head -n 1)
+ifeq ($(strip $(UNIFI_MODEL)),)
+$(error UNIFI=1, but $(MACHINE_SRC) has no MACHINE_UNIFI_MODEL. Add it there or build with UNIFI_MODEL=...)
+endif
+endif
+endif
 ifneq ($(UNIFI_MODEL),)
+include unifi/models.mk
+ifeq ($(filter $(UNIFI_MODEL),$(UF_MODELS)),)
+$(error UNIFI_MODEL=$(UNIFI_MODEL) is not in unifi/models.mk (known: $(UF_MODELS)))
+endif
 	CC_FLAGS += -DUNIFI -DUNIFI_MODEL=\"$(UNIFI_MODEL)\"
 ifeq ($(FLASH_DUMP),)
 	CC_FLAGS += -DFLASH_DUMP
@@ -165,14 +179,8 @@ endif
 ifneq ($(UNIFI_MODEL_DISPLAY),)
 	CC_FLAGS += -DUNIFI_MODEL_DISPLAY=\"$(UNIFI_MODEL_DISPLAY)\"
 endif
-# Port shape of the model (unifi/uf_port.h). The USW-Flex-2.5G-8 models report
-# ten ports and need an 8 + 1 SFP+ board; the default is the five-port shape.
-ifeq ($(UNIFI_MODEL),USWED36)
-	CC_FLAGS += -DUF_SHAPE_FLEX8
-endif
-ifeq ($(UNIFI_MODEL),USWED37)
-	CC_FLAGS += -DUF_SHAPE_FLEX8 -DUF_SHAPE_POE
-endif
+# Port shape of the model
+	CC_FLAGS += $(UF_MODEL_FLAGS_$(UNIFI_MODEL))
 endif
 
 ifndef BUILDDIR

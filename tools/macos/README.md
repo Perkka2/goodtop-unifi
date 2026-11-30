@@ -11,7 +11,7 @@ Docker these extra steps were used:
    tools subdirectory, which also builds a simulator that needs json-c:
 
 ```
-PATH=$PWD/tools/macos:$PATH make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP SUBDIRS= UNIFI_MODEL=USWED35
+PATH=$PWD/tools/macos:$PATH make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP SUBDIRS= UNIFI=1
 ```
 
 For the release script: `PATH=$PWD/tools/macos:$PATH MAKE_EXTRA=SUBDIRS= unifi/release/build.sh`.
