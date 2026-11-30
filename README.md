@@ -377,6 +377,61 @@ Disconnect the mains power before you attach the clip.
 
 More data about the UniFi agent is in [doc/unifi.md](doc/unifi.md).
 
+## Memory
+
+The figures are for the GT-AFGW-SWTG218ANS with the UniFi agent and PoE, at commit `85864a3`.
+1 KB is 1024 bytes.
+
+### The flash memory
+
+The flash memory has 2 MB. The firmware image is the first 512 KB of it.
+
+| Address | Size | Contents | In use |
+|---|---|---|---|
+| `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
+| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space, and one bank at a time is in it. | 196 KB |
+| `0x040000` | 188 KB | The files of the web interface, compressed | 64 KB |
+| `0x06F000` | 4 KB | The startup configuration from the build | |
+| `0x070000` | 4 KB | The startup configuration that you save | |
+| `0x071000` | 60 KB | Not used. The last two bytes are the checksum of the image. | |
+| `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
+| `0x100000` | 1 MB | Not used by the firmware, with two exceptions: the UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`, and the top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
+
+Thus the code can have 256 KB, and it has 208 KB. The free 48 KB are in six parts: the first
+area has 4 KB free, and each code bank has between 6 KB and 12 KB free.
+
+### Code and RAM
+
+| | RTLPlayground | This firmware without the UniFi agent | This firmware |
+|---|---|---|---|
+| Code | 140 KB | 155 KB | 208 KB |
+| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 37.7 KB |
+| Internal RAM, of the 128 bytes with direct access | 111 bytes | 116 bytes | 127 bytes |
+| Bytes for the stack | 145 | 140 | 129 |
+
+The UniFi agent uses 53 KB of code, 20.4 KB of external RAM and 11 bytes of internal RAM. The PoE
+driver with the image for the PoE controller, and the other additions, use 15 KB of code, 0.9 KB
+of external RAM and 5 bytes of internal RAM.
+
+The internal RAM is the limit: 1 byte is free. The agent keeps its data in external RAM, but the
+compiler puts a temporary value in internal RAM when a function is too complex.
+
+### How to use less
+
+None of these changes is made. The savings are estimates.
+
+| Change | Saves | Effect |
+|---|---|---|
+| Write the three functions again in which the compiler uses internal RAM (apply of the configuration, CBC decryption, a number parser) | A maximum of 6 bytes of internal RAM | None |
+| Read the earlier configuration from flash for a return to it. A new configuration is not written to flash before the controller confirms it. | 0.7 KB of external RAM | None |
+| Keep the parsed configuration, the buffer for the flash record and the working copy of the plan at the end of the buffer for requests and responses | 3.3 KB of external RAM | The largest response from the controller becomes 9 KB. It is 12.5 KB now, and the largest seen is 3.5 KB. |
+| Put the two AES tables in the code | 0.5 KB of external RAM | 0.5 KB more code |
+| Make the buffer for requests 8 KB. It is 12.5 KB for a report with every counter at its largest value; a usual report has 7 KB. | 4 KB of external RAM | A report that is too large goes without its client list. |
+| Compile the agent for small code | Not measured | None |
+
+These changes are all in the UniFi agent. They do not change a build without the agent, and they
+do not add write operations to the flash memory.
+
 ## Tests
 
 ```
