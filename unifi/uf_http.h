@@ -35,6 +35,8 @@ void uf_xfer_acked(void) UF_BANKED;
 /* Length of the chunk to retransmit (same offset as before) */
 uint16_t uf_xfer_rexmit(void) UF_BANKED;
 uint8_t uf_xfer_done(void) UF_BANKED;
+/* Nothing more is sent or sent again; the buffer is free for other use */
+void uf_xfer_stop(void) UF_BANKED;
 
 #define UF_RS_STATUS	0
 #define UF_RS_HEADER	1
@@ -62,7 +64,9 @@ struct uf_resp {
 extern UF_X struct uf_resp uf_resp;
 
 void uf_resp_start(UF_X uint8_t * UF_X body, UF_X uint16_t max) UF_BANKED;
-/* Consumes received bytes. Returns uf_resp.state */
+/* Consumes received bytes. Returns uf_resp.state. The body may be stored in
+ * the buffer the request is sent from: the first byte of a response stops the
+ * sending, also when the peer answers before it has the whole request. */
 uint8_t uf_resp_feed(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED;
 /* The peer closed the connection */
 uint8_t uf_resp_closed(void) UF_BANKED;

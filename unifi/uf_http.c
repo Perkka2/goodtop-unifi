@@ -101,6 +101,12 @@ uint8_t uf_xfer_done(void) UF_BANKED
 	return uf_xfer.acked >= uf_xfer.len && !uf_xfer.inflight;
 }
 
+void uf_xfer_stop(void) UF_BANKED
+{
+	uf_xfer.len = uf_xfer.acked;
+	uf_xfer.inflight = 0;
+}
+
 void uf_resp_start(UF_X uint8_t * UF_X body, UF_X uint16_t max) UF_BANKED
 {
 	uf_memset((UF_X uint8_t *)&uf_resp, 0, sizeof(uf_resp));
@@ -192,6 +198,8 @@ uint8_t uf_resp_feed(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED
 {
 	UF_X uint8_t c;
 
+	if (n)
+		uf_xfer_stop();
 	while (n && uf_resp.state < UF_RS_BODY) {
 		c = *p++;
 		n--;

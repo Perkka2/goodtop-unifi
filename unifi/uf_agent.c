@@ -30,7 +30,8 @@
 #pragma constseg BANK5
 #endif
 
-/* Request layout in uf_tx: HTTP header | TNBU header | payload | pad or tag */
+/* Request layout in uf_tx: HTTP header | TNBU header | payload | pad or tag.
+ * The response body then takes the same buffer from its start (uf_rx). */
 #define TX_FRAME	UF_HTTP_HDR_MAX
 #define TX_PLAIN	(TX_FRAME + UF_TNBU_HDR)
 
@@ -41,8 +42,7 @@
 #define DISC_INTERVAL		10
 
 UF_X struct uf_agent uf_agent;
-UF_X uint8_t uf_rx[UF_RX_SIZE];
-UF_X uint8_t uf_tx[UF_TX_SIZE];
+UF_X uint8_t uf_buf[UF_BUF_SIZE];
 
 /* MD5("ubnt") */
 static UF_C const uint8_t default_key[16] = {

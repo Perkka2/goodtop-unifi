@@ -466,13 +466,13 @@ static void tamper_and_policy(void)
 
 static void oversize(void)
 {
-	static char big[12000];
+	static char big[UF_RX_SIZE + 3000];
 	int o;
 
 	CHECK(run_until_busy(40));
 	take_request(authkey);
 	o = snprintf(big, sizeof(big), "{\"_type\":\"setparam\",\"cfgversion\":\"huge\",\"system_cfg\":\"");
-	while (o < 9000)
+	while (o < UF_RX_SIZE + 800)
 		o += snprintf(big + o, sizeof(big) - o, "switch.port.1.name=Port 1\\n");
 	snprintf(big + o, sizeof(big) - o, "\"}");
 	int before = fk_apply_count;
@@ -995,6 +995,31 @@ static void xfer_and_resp(void)
 	CHECK_EQ(uf_xfer_next(1460), 0);
 	uf_xfer_acked();				/* a duplicate ACK changes nothing */
 	CHECK_EQ(uf_xfer.acked, 3000);
+
+	/* The response body goes where the request was sent from. A peer that
+	 * answers before it has the whole request ends the sending: nothing of
+	 * the overwritten request is offered or sent again. */
+	{
+		static uint8_t shared[256];
+		const char *r = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\n\r\n";
+
+		memset(shared, 'q', sizeof(shared));
+		uf_xfer_start(shared, 200);
+		uf_resp_start(shared, sizeof(shared));
+		CHECK_EQ(uf_xfer_next(100), 100);
+		uf_xfer_acked();
+		CHECK_EQ(uf_xfer_next(100), 100);	/* in flight, not acknowledged */
+		CHECK_EQ(uf_resp_feed((const uint8_t *)r, 10), UF_RS_STATUS);
+		CHECK(uf_xfer_done());
+		CHECK_EQ(uf_xfer_rexmit(), 0);
+		CHECK_EQ(uf_xfer_next(100), 0);
+		uf_xfer_acked();			/* the late ACK of the chunk changes nothing */
+		CHECK_EQ(uf_xfer.acked, 100);
+		CHECK_EQ(uf_resp_feed((const uint8_t *)r + 10, (uint16_t)strlen(r) - 10), UF_RS_BODY);
+		CHECK_EQ(uf_resp_feed((const uint8_t *)"gone", 4), UF_RS_DONE);
+		CHECK_EQ(uf_resp.status, 404);
+		CHECK(!memcmp(shared, "goneqqqq", 8));
+	}
 
 	/* response parser */
 	{

@@ -187,13 +187,14 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
   use the 32-bit division helpers.
 - GCM takes 1.6-1.9 s per message on the 8051 (bit-serial GHASH); the management plane waits,
   forwarding does not.
-- Responses larger than 8 KiB are rejected (largest seen: about 3 KiB; each claimed capability
+- The request and the response share one buffer, as large as the largest inform and at least
+  8 KiB. Responses larger than it are rejected (largest seen: about 3 KiB; each claimed capability
   bit adds lines for every port).
 - Flow control, aggregation and IGMP snooping from the controller are not applied. The controller
   does not let a port be put in an aggregate: the inform claims no `max_aggregate_sessions`. If it
   sends `opmode=aggregate` anyway, the configuration is accepted, the ports keep switching on their
   own and the log says so.
-- The external RAM is 95 % used with the ten-port PoE shape (about 2.4 KiB free).
+- The external RAM is 79 % used with the ten-port PoE shape (about 10.5 KiB free).
 - `uf_cfg.c` is in BANK4; BANK5 has no room for it.
 
 ## Flash backup without a programmer

@@ -93,7 +93,10 @@ uint8_t uh_apply(void)
 
 	snprintf(path, sizeof(path), "%s/syscfg-%ld-%02d.txt", getenv("CAPDIR") ? getenv("CAPDIR") : ".", (long)t0, ++n);
 	if ((f = fopen(path, "w"))) {
-		fputs((char *)uf_rx + UF_TNBU_HDR + uf_jv[UF_JK_SYSTEM_CFG].off, f);
+		/* Not a response when the plan comes from flash or from before a trial */
+		const char *cfg = (char *)uf_rx + UF_TNBU_HDR + uf_jv[UF_JK_SYSTEM_CFG].off;
+		if (cfg < (char *)uf_rx + UF_BUF_SIZE)
+			fwrite(cfg, 1, strnlen(cfg, (size_t)((char *)uf_rx + UF_BUF_SIZE - cfg)), f);
 		fclose(f);
 	}
 	printf("[%4u] apply: %u VLANs, enabled ports %02x\n", uh_uptime(), uf_plan.nv, uf_plan.enable);

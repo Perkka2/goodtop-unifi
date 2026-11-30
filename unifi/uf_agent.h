@@ -10,10 +10,6 @@
 
 #include "uf_port.h"
 
-#ifndef UF_RX_SIZE
-#define UF_RX_SIZE	8192
-#endif
-
 /* The inform JSON takes up to 0.8 KiB per reported port, and 1 KiB for the
  * UF_MACS_MAX clients of one report */
 #ifndef UF_TX_SIZE
@@ -23,6 +19,24 @@
 #define UF_TX_SIZE	12544
 #endif
 #endif
+/*
+ * The request and the response share one buffer: the response only comes
+ * when the controller has the whole request, and the first byte of a response
+ * ends the sending (uf_resp_feed). The buffer is as large as the request
+ * needs and at least UF_RX_MIN, which is also the largest response taken:
+ * the largest seen is about 3 KiB, and each claimed capability bit adds lines
+ * for every port.
+ */
+#ifndef UF_RX_MIN
+#define UF_RX_MIN	8192
+#endif
+#if UF_TX_SIZE > UF_RX_MIN
+#define UF_BUF_SIZE	UF_TX_SIZE
+#else
+#define UF_BUF_SIZE	UF_RX_MIN
+#endif
+#define UF_RX_SIZE	UF_BUF_SIZE
+
 /* Agent phases */
 #define UF_AP_OFF	0	/* disabled */
 #define UF_AP_IDLE	1	/* waiting for the next inform */
@@ -81,8 +95,9 @@ struct uf_agent {
 };
 
 extern UF_X struct uf_agent uf_agent;
-extern UF_X uint8_t uf_rx[UF_RX_SIZE];
-extern UF_X uint8_t uf_tx[UF_TX_SIZE];
+extern UF_X uint8_t uf_buf[UF_BUF_SIZE];
+#define uf_tx	uf_buf	/* the request, until the response starts */
+#define uf_rx	uf_buf	/* the response */
 
 /* Loads persistent state; ctrl_ip/port is the configured controller for an unadopted device */
 void uf_agent_init(UF_X const uint8_t * UF_X mac, UF_X const uint8_t * UF_X ctrl_ip, UF_X uint16_t ctrl_port) UF_BANKED;
