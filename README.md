@@ -343,6 +343,8 @@ Enter these commands in **System > Console** of the web interface.
 The **PoE** page of the web interface shows the same data and has a switch for each port.
 
 The controller does not see a PoE change that you make with these commands or with the PoE page.
+It sets PoE again the next time it sends its configuration. While a controller manages the switch,
+the commands and the PoE page show a note about this.
 
 If a new configuration from the controller cuts the switch off from the controller, the switch
 applies the earlier configuration again after 150 seconds. `unifi status` shows how many times this

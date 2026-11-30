@@ -1117,6 +1117,11 @@ void uf_glue_autostart(void) __banked
 		start();
 }
 
+uint8_t uf_is_adopted(void) __banked
+{
+	return g_started && (uf_state.flags & UF_SF_ADOPTED);
+}
+
 void uf_factory_reset(void) __banked
 {
 	uf_store_load();

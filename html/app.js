@@ -282,6 +282,8 @@ var LANG = {
         poe_ask: "Enable PoE on port {p}?",
         poe_ask_d: "The port then powers any device that answers PoE detection. Do not enable it on an uplink or for a device that must not get power.",
         poe_note: "PoE is on for every port after a start. Save to flash to keep the ports you set to off. A UniFi controller that manages the switch sets PoE again.",
+        poe_unifi_b: "UniFi",
+        poe_unifi: "A UniFi controller manages this switch. It does not see a change made here, and it sets PoE again the next time it sends its configuration. Change PoE in UniFi.",
         e_na: "n/a",
         bw_title: "Bandwidth limits",
         bw_h: "Mbit/s, 0.016-10000",
@@ -4685,6 +4687,7 @@ function poeSwitch(p) {
 function poeLoad() {
     return getJSON("/poe.json").then(function(s) {
         var tb = $("poetbl").tBodies[0], w = 0;
+        $("poeUnifi").hidden = !s.unifi;
         poeWatts(s);
         updateStrip();
         tb.innerHTML = "";

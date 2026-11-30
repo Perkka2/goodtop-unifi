@@ -19,6 +19,9 @@
 #include "syslog.h"
 #include "dhcp.h"
 #include "poe/poe.h"
+#ifdef UNIFI
+#include "unifi/uf_glue.h"
+#endif
 
 // #define DEBUG
 #include "debug.h"
@@ -1115,7 +1118,8 @@ void send_cmd_log(void)
 #ifdef POE_PRESENT
 /* /poe.json: {"ports":[{"port","admin","on","class","v","ma"},..]}; port is
  * 1-based, class 255 = none, v in volts. The `poe` command controls it, e.g.
- * POST /cmd "poe port 3 off". */
+ * POST /cmd "poe port 3 off". "unifi":1 is added while a UniFi controller
+ * manages the switch. */
 void send_poe(void)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
@@ -1138,7 +1142,12 @@ void send_poe(void)
 		itoa16_html(poe_st_ma);
 		char_to_html('}');
 	}
-	str_code_to_html("]}");
+	char_to_html(']');
+#ifdef UNIFI
+	if (uf_is_adopted())
+		str_code_to_html("," JSONQUOTE("unifi") ":1");
+#endif
+	char_to_html('}');
 }
 #endif
 

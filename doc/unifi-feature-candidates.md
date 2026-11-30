@@ -36,6 +36,7 @@ test controller. None of them is tested on a switch yet.
 | Roll back a configuration that cuts off the controller | A new configuration is on trial until an inform gets through. After 150 s without one the earlier configuration is applied again. Flash gets the new configuration only when it is confirmed. |
 | More port counters | `rx_multicast`, `rx_broadcast`, `tx_multicast` and `tx_broadcast`, from chip counters 3, 4, 6 and 7. The drop counters stay 0: the chip counter for drops is not identified. |
 | Overheat flag | `overheating` is true when the chip is at 100 °C or more. |
+| Local PoE changes | The console commands and the PoE page show a note while a controller manages the switch. The controls are not locked. |
 | Rejected configurations | The log names the line that was rejected. |
 
 Link aggregation: the controller answers `TooManyAggregate` when a port is put in an aggregate,

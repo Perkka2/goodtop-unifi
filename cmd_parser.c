@@ -1872,6 +1872,18 @@ void print_sw_version(void) __banked {
 
 
 // POE support
+#ifdef POE_PRESENT
+/* A PoE change made here is not what the UniFi controller has set */
+static void poe_unifi_note(void)
+{
+#ifdef UNIFI
+	if (uf_is_adopted())
+		print_string("Note: a UniFi controller manages this switch. It does not see this change,\n"
+			     "and it sets PoE again the next time it sends its configuration.\n");
+#endif
+}
+#endif
+
 static void parse_poe(void)
 {
 #ifdef POE_PRESENT
@@ -1887,6 +1899,7 @@ static void parse_poe(void)
 		    && atoi_results_u8 >= 1 && atoi_results_u8 <= MACHINE_NUM_RJ45
 		    && (cmd_compare(3, "on") || cmd_compare(3, "off"))) {
 			poe_port_set(atoi_results_u8 - 1, cmd_compare(3, "on") ? 1 : 0);	// 1-n -> 0-based
+			poe_unifi_note();
 		} else {
 			goto err;
 		}
@@ -1897,6 +1910,7 @@ static void parse_poe(void)
 		if (!cmd_compare(2, "on") && !cmd_compare(2, "off"))
 			goto err;
 		poe_global_set(cmd_compare(2, "on") ? 1 : 0);
+		poe_unifi_note();
 	} else {
 		goto err;
 	}

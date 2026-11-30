@@ -20,5 +20,7 @@ void uf_cli(void) __banked;
 void uf_glue_autostart(void) __banked;
 /* Forgets the UniFi adoption in flash (reset button); the nonce epoch is kept */
 void uf_factory_reset(void) __banked;
+/* 1 while a UniFi controller manages the switch */
+uint8_t uf_is_adopted(void) __banked;
 
 #endif
