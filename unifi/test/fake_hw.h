@@ -26,6 +26,10 @@ extern int fk_disc_requests;
 extern char fk_log[8192];
 extern int fk_reboots;
 extern uint8_t fk_locate, fk_cycle_port;
+/* Firmware staging area, in fk_flash like the rest */
+#define FK_FW_START	0x80000
+extern int fk_fw_ok;		/* 0: there is no staging area */
+extern int fk_fw_opens, fk_fw_commits;
 
 void fk_reset_flash(void);
 #endif

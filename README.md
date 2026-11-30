@@ -69,6 +69,7 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Storm control for a port | Setting tested, no traffic was measured |
 | Static address, gateway and name servers from UniFi | Not tested |
 | Management network (management VLAN) from UniFi | Not tested |
+| Firmware update from UniFi (custom upgrade with a URL) | Not tested |
 
 "Not tested" in the rows after "Controller address from DHCP option 43" means: the function operates with a
 simulated switch and a UniFi Network 10.6.109 controller. It was not tested on the hardware.
@@ -156,6 +157,46 @@ The switch gets a command from the controller when it sends its next report. Thu
 
 Other UniFi settings have no effect. Examples are flow control, link aggregation, port mirroring,
 IGMP snooping, DHCP guarding and 802.1X.
+
+## Firmware update from UniFi
+
+UniFi can install a new version of this firmware. The switch downloads the image from a web server of yours.
+
+1. Build the firmware for the switch. The image is the file `rtlplayground-<version>-<machine>.bin`.
+   It has 512 KB.
+2. Put the image on a web server that the switch can reach. The address must start with `http://` and
+   contain the IP address of the server, for example `http://10.0.1.5:8000/firmware.bin`. HTTPS and
+   host names are not supported. For a test, `python3 -m http.server 8000` in the directory of the
+   image is sufficient.
+3. In UniFi, open the settings of the switch and find the custom upgrade. In Network 10.6.109 it is
+   in the **Manage** section. Enter the address and start the upgrade.
+4. The switch downloads the image. This takes approximately one minute. Then the switch restarts and
+   installs the image. The restart interrupts the network for approximately 30 seconds, and PoE devices
+   lose power during that time.
+
+The switch installs an image only if all of these are correct:
+
+- The image has 512 KB and a correct checksum.
+- The image was built with the UniFi agent, for this board and for the same UniFi model.
+
+If one item is not correct, the switch keeps its firmware and continues to operate. The log of the switch
+gives the cause as a number:
+
+| Number | Cause |
+|---|---|
+| 2 | The file is not an image of this firmware. |
+| 3 | The flash memory is too small, or a write operation failed. |
+| 4 | The connection stopped before the image was complete. |
+| 5 | The checksum is not correct. |
+| 6 | The image is for a different board or a different UniFi model. |
+| 7 | The web server did not send the file. |
+| 8 | No connection to the web server. |
+
+The saved startup configuration and the adoption stay. After the update the switch reports the version
+of the new image.
+
+An image without the UniFi agent cannot be installed from UniFi. Use the web interface of the switch
+for that.
 
 ## PoE
 
@@ -387,14 +428,16 @@ Disconnect the mains power before you attach the clip.
 ## Limits
 
 - The internal RAM of the processor is almost full. Not all new functions can be added.
-- A firmware update from UniFi installs nothing. The switch reports that the update is complete.
+- UniFi has no firmware for this switch. The usual firmware update of UniFi installs nothing: the switch
+  reports that the update is complete. To install a new version from UniFi, use
+  [a custom upgrade](#firmware-update-from-unifi).
 - Other controller versions are not tested.
 
 More data about the UniFi agent is in [doc/unifi.md](doc/unifi.md).
 
 ## Memory
 
-The figures are for the GT-AFGW-SWTG218ANS with the UniFi agent and PoE, at commit `85864a3`.
+The figures are for the GT-AFGW-SWTG218ANS with the UniFi agent and PoE, with the firmware update from UniFi.
 1 KB is 1024 bytes.
 
 ### The flash memory
@@ -404,7 +447,7 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | Address | Size | Contents | In use |
 |---|---|---|---|
 | `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
-| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space, and one bank at a time is in it. | 196 KB |
+| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space, and one bank at a time is in it. | 202 KB |
 | `0x040000` | 188 KB | The files of the web interface, compressed | 64 KB |
 | `0x06F000` | 4 KB | The startup configuration from the build | |
 | `0x070000` | 4 KB | The startup configuration that you save | |
@@ -412,24 +455,28 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
 | `0x100000` | 1 MB | Not used by the firmware, with two exceptions: the UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`, and the top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
 
-Thus the code can have 256 KB, and it has 208 KB. The free 48 KB are in six parts: the first
-area has 4 KB free, and each code bank has between 6 KB and 12 KB free.
+Thus the code can have 256 KB, and it has 214 KB. The free 42 KB are in six parts: the first
+area has 4 KB free, and each code bank has between 3 KB and 12 KB free.
 
 ### Code and RAM
 
 | | RTLPlayground | This firmware without the UniFi agent | This firmware |
 |---|---|---|---|
-| Code | 140 KB | 155 KB | 208 KB |
-| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 37.7 KB |
-| Internal RAM, of the 128 bytes with direct access | 111 bytes | 116 bytes | 127 bytes |
-| Bytes for the stack | 145 | 140 | 129 |
+| Code | 140 KB | 155 KB | 214 KB |
+| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 37.9 KB |
+| Internal RAM, of the 128 bytes with direct access | 111 bytes | 116 bytes | 121 bytes |
+| Bytes for the stack | 145 | 140 | 135 |
 
-The UniFi agent uses 53 KB of code, 20.4 KB of external RAM and 11 bytes of internal RAM. The PoE
+The UniFi agent uses 59 KB of code, 20.6 KB of external RAM and 5 bytes of internal RAM. The PoE
 driver with the image for the PoE controller, and the other additions, use 15 KB of code, 0.9 KB
 of external RAM and 5 bytes of internal RAM.
 
-The internal RAM is the limit: 1 byte is free. The agent keeps its data in external RAM, but the
-compiler puts a temporary value in internal RAM when a function is too complex.
+The internal RAM is the limit: 7 bytes are free. The agent keeps its variables in external RAM. Its
+5 bytes are flags and temporary values that the compiler puts in internal RAM. When a function is
+too complex, the compiler puts more temporary values there; the agent has no such function now.
+
+A firmware update from UniFi uses no RAM for the image. Each part of the image goes from the network
+buffer to the flash memory.
 
 ### How to use less
 
@@ -437,7 +484,6 @@ None of these changes is made. The savings are estimates.
 
 | Change | Saves | Effect |
 |---|---|---|
-| Write the three functions again in which the compiler uses internal RAM (apply of the configuration, CBC decryption, a number parser) | A maximum of 6 bytes of internal RAM | None |
 | Read the earlier configuration from flash for a return to it. A new configuration is not written to flash before the controller confirms it. | 0.7 KB of external RAM | None |
 | Keep the parsed configuration, the buffer for the flash record and the working copy of the plan at the end of the buffer for requests and responses | 3.3 KB of external RAM | The largest response from the controller becomes 9 KB. It is 12.5 KB now, and the largest seen is 3.5 KB. |
 | Put the two AES tables in the code | 0.5 KB of external RAM | 0.5 KB more code |

@@ -24,6 +24,8 @@ uint8_t fk_rand;
 char fk_log[8192];
 int fk_reboots;
 uint8_t fk_locate, fk_cycle_port;
+int fk_fw_ok = 1;
+int fk_fw_opens, fk_fw_commits;
 
 void fk_reset_flash(void)
 {
@@ -175,3 +177,33 @@ uint8_t uh_tcp_open(const uint8_t *ip, uint16_t port)
 }
 
 void uh_udp_discovery(void) { fk_disc_requests++; }
+
+uint8_t uh_fw_open(void)
+{
+	if (!fk_fw_ok)
+		return 0;
+	fk_fw_opens++;
+	memset(fk_flash + FK_FW_START, 0xff, 0x1000);
+	return 1;
+}
+
+/* Erases a sector when a write starts in its first byte, as the firmware does */
+uint8_t uh_fw_write(uint32_t off, const uint8_t *buf, uint16_t len)
+{
+	if (off + len > FK_FW_START)
+		return 0;
+	for (uint16_t i = 0; i < len; i++) {
+		if (!((off + i) & 0xfff))
+			memset(fk_flash + FK_FW_START + off + i, 0xff, 0x1000);
+		fk_flash[FK_FW_START + off + i] &= buf[i];
+	}
+	return 1;
+}
+
+uint8_t uh_fw_commit(void)
+{
+	fk_fw_commits++;
+	fk_flash[FK_FW_START] &= 0x00;
+	fk_flash[FK_FW_START + 1] &= 0x40;
+	return 1;
+}

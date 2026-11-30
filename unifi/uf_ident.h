@@ -29,6 +29,19 @@
 #ifndef UNIFI_REQUIRED_VERSION
 #define UNIFI_REQUIRED_VERSION	"99.0.0"
 #endif
+/*
+ * The board, for the marker that tells a firmware image is for this
+ * hardware (uf_upg.c). The build passes the name of the PCB source.
+ */
+#ifndef UNIFI_BOARD
+#ifdef MACHINE_PCB_NAME
+#define UF_STR2(x)	#x
+#define UF_STR(x)	UF_STR2(x)
+#define UNIFI_BOARD	UF_STR(MACHINE_PCB_NAME)
+#else
+#define UNIFI_BOARD	"host"
+#endif
+#endif
 #ifndef UNIFI_PORT_COUNT
 #define UNIFI_PORT_COUNT	UF_NPORTS
 #endif

@@ -2,8 +2,9 @@
  * UniFi device agent: discovery, inform cycle, adoption and provisioning.
  *
  * The platform glue calls uf_agent_poll() from the main loop, drives the TCP
- * connection with uf_xfer/uf_resp, and reports the end of each exchange with
- * uf_agent_done().
+ * connection with uf_xfer and uf_agent_rx(), and reports the end of each
+ * exchange with uf_agent_done(). An exchange is an inform, or the download
+ * of a firmware image the controller asked for.
  */
 #ifndef _UF_AGENT_H_
 #define _UF_AGENT_H_
@@ -102,6 +103,9 @@ extern UF_X uint8_t uf_buf[UF_BUF_SIZE];
 /* Loads persistent state; ctrl_ip/port is the configured controller for an unadopted device */
 void uf_agent_init(UF_X const uint8_t * UF_X mac, UF_X const uint8_t * UF_X ctrl_ip, UF_X uint16_t ctrl_port) UF_BANKED;
 void uf_agent_poll(void) UF_BANKED;
+/* Received bytes of the answer. Returns the UF_RS_* state: the glue ends the
+ * exchange at UF_RS_DONE and UF_RS_ERROR */
+uint8_t uf_agent_rx(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED;
 void uf_agent_done(UF_X uint8_t result) UF_BANKED;
 /* Clears the adoption locally (CLI) */
 uint8_t uf_agent_forget(void) UF_BANKED;

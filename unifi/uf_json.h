@@ -17,7 +17,8 @@
 #define UF_JK_CMD		6
 #define UF_JK_VERSION		7
 #define UF_JK_PORT		8
-#define UF_JK_N			9
+#define UF_JK_URL		9
+#define UF_JK_N			10
 
 #define UF_JT_ABSENT	0
 #define UF_JT_STRING	1

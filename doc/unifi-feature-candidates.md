@@ -42,6 +42,7 @@ set from UniFi were checked. Mirrored traffic and the roll back were not.
 | BPDU guard and edge port | `stp.bpdu_guard` and `stp.edge` of a port are applied to the firmware's spanning tree. The inform claims `stp_caps` 3. Host tests and simulator only. |
 | Static address, gateway and name servers | `netconf.1.ip` and `.netmask`, `route.1.gateway` and `resolv.nameserver.1.ip` and `.2.ip` are applied; `netconf.1.ip=0.0.0.0` is DHCP again. Part of the plan, so on trial and in the agent's flash record. Host tests and simulator only. |
 | Management VLAN | `switch.managementvlan` sets the management VLAN of the firmware. The uplink guard accepts the VLAN tagged or as the port's own VLAN. Host tests and simulator only. |
+| Firmware upgrade from UniFi | A custom upgrade (`upgrade-external` with an `http://<address>` URL) is downloaded into the staging area of the web update and installed at the restart. The image has to be 512 KiB with the image checksum and the marker of this board and model. Host tests, and in the simulator with a real image from a local web server. |
 
 Link aggregation: the controller answers `TooManyAggregate` when a port is put in an aggregate,
 because the inform claims no `max_aggregate_sessions`. So the setting cannot get the switch stuck.
@@ -57,7 +58,6 @@ The firmware already has the function. The work is in the agent.
 | Link aggregation | Seen: `switch.port.N.opmode=aggregate` and `switch.port.N.lag=<group>` on every member, when the inform claims `max_aggregate_sessions` and the LACP bit (`0x2000`) | `lag`, `laghash`, `lacp` | Simulator for the keys. Needs equipment for traffic: a second device that does LACP on two ports | UniFi shows an aggregate as one port; the port report has to match. |
 | SFP+ module data | Field names found in the web interface code: `sfp_vendor`, `sfp_part`, `sfp_serial`, `sfp_rev`, `sfp_compliance`, `sfp_temperature`, `sfp_voltage`, `sfp_current`, `sfp_txpower`, `sfp_rxpower`. Not yet sent to the controller | `sfp` reads the module | Simulator for the display. Needs equipment: an SFP+ module | The SFP+ port itself is not tested with a module either. |
 | Drop counters | `rx_dropped` and `tx_dropped` are sent as 0 | The chip counter is not identified. In the counter layout of other Realtek switch chips, counter 8 is the discards on the way out and counter 9 the discards on the way in; on the switch counter 8 was 20 on the uplink port and 0 on an access point port. Not confirmed. | Free port, with traffic that the switch must drop | |
-| Second time server, syslog level | Seen: `ntpclient.N.server`, `syslog.level` | To check | Simulator | Minor. Only the first server is used today. |
 
 ## Checked on 30 Nov 2026
 
@@ -66,7 +66,6 @@ These were open questions. Each was checked in the simulator against the test co
 
 | Feature | Controller: result | Firmware: result | Verdict |
 |---|---|---|---|
-| Firmware upgrade from UniFi | Works. `cmd/devmgr` with `upgrade-external` and a URL reaches the device as `{"_type":"upgrade","version":"unknown","url":"..."}`. The controller needs no firmware of its own for the model | The web upload writes the image to 0x80000 and checks a CRC16; the boot code copies it into place. There is no check that the image is for this board. The agent's HTTP client can only POST `/inform` and keeps at most 8 KB of a reply | Possible. Needs a streaming GET in the agent that feeds the upload writer, and a board check in the image. Risky to test on the switch. |
 | Cable test | Not available. The API accepts `cable-test`, with and without a port, but no command reaches the device | `port <n> cabletest` exists. Four pairs, state and fault distance. The link drops for 1 to 6 s. Results are printed as text only | Not possible from UniFi for this model. Could be added to the switch's own web page. |
 | IGMP snooping | Not sent. Turning `igmp_snooping` off and on for a network sends no configuration, with the IGMP bits (`0x100`, `0x4000000`) claimed, as `USWED37` and as a US-8-150W | Global on and off only. Not per VLAN (the code uses VLAN 1), no querier | Not possible from UniFi as it is. Stays a console setting. |
 | Loop detection and keepalive | `switch.port.N.keepalive=enabled` or `disabled` with capability bit `0x100000` | No loop detection and no keepalive frames. Only the RLDP register names exist | Not now. The function has to be written first. Spanning tree, with BPDU guard in the console, covers the same fault. |
@@ -126,6 +125,7 @@ The firmware does not have the function, or the hardware does not.
 
 | Feature | Controller | Why not |
 |---|---|---|
+| Second time server, syslog level | `ntpclient.2.server`, `syslog.level` | The firmware has one time server and no log levels, so there is nothing to set. |
 | 802.1X | Capability bit `0x02`, `switch.dot1x.status` | Needs a RADIUS client and an authenticator. No support in the firmware, and the internal RAM is full. |
 | DHCP snooping and DHCP guard | Capability bit `0x80`, `switch.dhcp_snoop.status`, `switch.dhcp_guard.N.*` | Needs packet filters that the firmware does not set up. |
 | QoS | Capability bit `0x800000`, `switch.qos.status` | No QoS function in the firmware. |

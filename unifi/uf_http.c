@@ -20,6 +20,8 @@ static UF_X uint8_t r_line[LINE_MAX];
 static UF_X uint8_t r_ll;
 static UF_X uint32_t r_rem;
 static UF_X uint16_t r_cl;
+static UF_X uint32_t r_len, r_len2;
+static UF_X uint8_t r_i;
 
 static UF_X uint8_t h_tmp[UF_HTTP_HDR_MAX];
 static UF_X uint16_t h_n;
@@ -141,6 +143,27 @@ static void finish_body(void)
 		uf_resp.state = UF_RS_DONE;
 }
 
+/* Content-Length from r_line[r_i] on. Exact up to 256 MiB, which stands
+ * for anything larger. Step by step in external RAM: a 32-bit expression
+ * would take internal RAM. */
+static void content_length(void)
+{
+	r_len = 0;
+	for (; r_i < r_ll && r_line[r_i] >= '0' && r_line[r_i] <= '9'; r_i++) {
+		if (r_len >= 0x10000000UL / 10) {
+			r_len = 0x10000000UL;
+			break;
+		}
+		r_len <<= 1;
+		r_len2 = r_len;
+		r_len <<= 2;
+		r_len += r_len2;
+		r_len += (uint8_t)(r_line[r_i] - '0');
+	}
+	uf_resp.clen = r_len;
+	uf_resp.has_clen = 1;
+}
+
 static void line_done(void)
 {
 	UF_X uint8_t i;
@@ -170,22 +193,13 @@ static void line_done(void)
 		/* No body expected for these, or an explicit empty body */
 		if ((uf_resp.has_clen && !uf_resp.clen) || uf_resp.status == 204 || uf_resp.status == 304)
 			uf_resp.state = UF_RS_DONE;
-		if (uf_resp.has_clen && uf_resp.clen > r_max)
+		if (r_body && uf_resp.has_clen && uf_resp.clen > r_max)
 			uf_resp.oversize = 1;
 		return;
 	}
 	if ((i = header_is("content-length:"))) {
-		/* 16-bit arithmetic: anything above 65534 is too large for us anyway */
-		r_cl = 0;
-		for (; i < r_ll && r_line[i] >= '0' && r_line[i] <= '9'; i++) {
-			if (r_cl > 6552) {
-				r_cl = 0xffff;
-				break;
-			}
-			r_cl = r_cl * 10 + (r_line[i] - '0');
-		}
-		uf_resp.clen = r_cl == 0xffff ? 0x10000UL : r_cl;
-		uf_resp.has_clen = 1;
+		r_i = i;
+		content_length();
 	} else if ((i = header_is("transfer-encoding:"))) {
 		if (r_ll - i >= 7 && lower(r_line[i]) == 'c') {
 			uf_resp.state = UF_RS_ERROR;
@@ -200,6 +214,7 @@ uint8_t uf_resp_feed(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED
 
 	if (n)
 		uf_xfer_stop();
+	uf_resp.chunk_n = 0;
 	while (n && uf_resp.state < UF_RS_BODY) {
 		c = *p++;
 		n--;
@@ -225,6 +240,13 @@ uint8_t uf_resp_feed(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED
 		r_rem -= uf_resp.seen;
 		if (n > r_rem)
 			n = (uint16_t)r_rem;	/* ignore anything past the body */
+	}
+	if (!r_body) {
+		uf_resp.chunk = p;
+		uf_resp.chunk_n = n;
+		uf_resp.seen += n;
+		finish_body();
+		return uf_resp.state;
 	}
 	while (n--) {
 		if (!uf_resp.oversize) {

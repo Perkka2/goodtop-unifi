@@ -12,6 +12,7 @@
 #include "../uf_msg.h"
 #include "../uf_store.h"
 #include "../uf_http.h"
+#include "../uf_upg.h"
 
 static const uint8_t MAC[6] = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 };
 static const uint8_t CTRL[4] = { 192, 0, 2, 1 };
@@ -65,7 +66,7 @@ static void deliver(const uint8_t *http, size_t n)
 
 	while (off < n && uf_resp.state < UF_RS_DONE) {
 		size_t k = n - off < step ? n - off : step;
-		uf_resp_feed(http + off, (uint16_t)k);
+		uf_agent_rx(http + off, (uint16_t)k);
 		off += k;
 		step = step * 3 % 1400 + 1;
 	}
@@ -834,6 +835,223 @@ static void short_record_kept(void)
 }
 #endif
 
+/* The checksum of the firmware image, bit by bit */
+static uint16_t crc16_bits(uint16_t crc, const uint8_t *p, size_t n)
+{
+	while (n--) {
+		crc ^= *p++;
+		for (int i = 0; i < 8; i++)
+			crc = crc & 1 ? (crc >> 1) ^ 0xa001 : crc >> 1;
+	}
+	return crc;
+}
+
+static uint8_t image[UF_UPG_SIZE];
+
+/* A 512 KiB image as the build makes one: it starts with 00 40 and its
+ * checksum is 0xb001. An image for this board has the marker of this build. */
+static void make_image(int marker)
+{
+	uint32_t x = 12345;
+	uint16_t crc;
+
+	for (size_t i = 0; i < sizeof(image); i++) {
+		x = x * 1103515245u + 12345u;
+		image[i] = (uint8_t)(x >> 16);
+	}
+	image[0] = 0x00;
+	image[1] = 0x40;
+	if (marker)
+		memcpy(image + 0x31ff0, uf_upg_marker, strlen(uf_upg_marker));
+	crc = crc16_bits(0, image, sizeof(image) - 2);
+	for (uint32_t v = 0; v < 0x10000; v++) {
+		image[sizeof(image) - 2] = (uint8_t)v;
+		image[sizeof(image) - 1] = (uint8_t)(v >> 8);
+		if (crc16_bits(crc, image + sizeof(image) - 2, 2) == 0xb001)
+			return;
+	}
+	CHECK(0);
+}
+
+/* The web server answers the download: the header, then the first cut bytes
+ * of the body in odd pieces. With cut short of n the connection is lost. */
+static void serve(const char *hdr, const uint8_t *body, size_t n, size_t cut)
+{
+	size_t off = 0, step = 7;
+	uint8_t st = uf_agent_rx((const uint8_t *)hdr, (uint16_t)strlen(hdr));
+
+	while (off < cut && st < UF_RS_DONE) {
+		size_t k = cut - off < step ? cut - off : step;
+		st = uf_agent_rx(body + off, (uint16_t)k);
+		off += k;
+		step = step * 3 % 1400 + 1;
+	}
+	uf_agent_done(st == UF_RS_DONE ? UF_XR_OK : UF_XR_ABORT);
+	(void)n;
+}
+
+#define HDR_IMAGE "HTTP/1.1 200 OK\r\nServer: test\r\nContent-Type: application/octet-stream\r\nContent-Length: 524288\r\n\r\n"
+
+/* The controller names a URL, the reply to which is the next thing received */
+static void ask_upgrade(const char *fields)
+{
+	char msg[512];
+
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	snprintf(msg, sizeof(msg), "{\"_type\":\"upgrade\",%s}", fields);
+	fk_log[0] = 0;
+	respond(msg, 2);
+}
+
+static int staged(void)
+{
+	return fk_flash[FK_FW_START] == 0x00 && fk_flash[FK_FW_START + 1] == 0x40;
+}
+
+/*
+ * An upgrade request with a plain http URL to an address: the image is
+ * downloaded into the staging area, where the boot code finds it only when
+ * it is complete, intact and built for this board.
+ */
+static void firmware_upgrade(void)
+{
+	int opens, reboots = fk_reboots;
+	static const char want[] = "GET /dl/fw.bin?x=1 HTTP/1.1\r\nHost: 192.0.2.9:8080\r\nConnection: close\r\n\r\n";
+
+	CHECK_STR(uf_state.fwver, "2.1.9.100");		/* from the upgrade that installed nothing */
+	make_image(1);
+	opens = fk_tcp_opens;
+	/* as the controller sends it for "upgrade-external"; JSON may escape the slashes */
+	ask_upgrade("\"version\":\"unknown\",\"url\":\"http:\\/\\/192.0.2.9:8080\\/dl\\/fw.bin?x=1\"");
+	CHECK_EQ(fk_tcp_opens, opens + 1);	/* the inform; the download starts from the main loop */
+	CHECK(run_until_busy(2));
+	CHECK_EQ(fk_tcp_opens, opens + 2);
+	CHECK(!memcmp(fk_tcp_ip, "\xc0\x00\x02\x09", 4));
+	CHECK_EQ(fk_tcp_port, 8080);
+	CHECK_EQ(uf_xfer.len, sizeof(want) - 1);
+	CHECK(!memcmp(uf_xfer.buf, want, sizeof(want) - 1));
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image));
+	CHECK_EQ(fk_fw_commits, 1);
+	CHECK(!memcmp(fk_flash + FK_FW_START, image, sizeof(image)));
+	CHECK_EQ(fk_reboots, reboots + 1);
+	CHECK(log_has("firmware image stored, restarting to install it"));
+	/* the new firmware reports its own version */
+	CHECK_STR(uf_state.fwver, "");
+	boot();
+	CHECK_STR(uf_self.version, "2.1.8.971");
+
+	/* an image without the marker of this board: not for us */
+	make_image(0);
+	ask_upgrade("\"version\":\"unknown\",\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	CHECK_EQ(fk_tcp_port, 80);
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image));
+	CHECK_EQ(fk_fw_commits, 1);
+	CHECK(!staged());
+	CHECK_EQ(fk_reboots, reboots + 1);
+	CHECK(log_has("firmware download failed, reason 6"));
+	/* informs go on */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+
+	/* one damaged byte */
+	make_image(1);
+	image[0x40000] ^= 0x10;
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image));
+	CHECK(!staged());
+	CHECK(log_has("firmware download failed, reason 5"));
+
+	/* the connection is lost half way */
+	make_image(1);
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image) / 2);
+	CHECK(!staged());
+	CHECK(log_has("firmware download failed, reason 4"));
+	CHECK_EQ(fk_fw_commits, 1);
+
+	/* the server has no such file */
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	opens = fk_fw_opens;
+	serve("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\n", (const uint8_t *)"not found", 9, 9);
+	CHECK(log_has("firmware download failed, reason 7"));
+	CHECK_EQ(fk_fw_opens, opens);
+
+	/* no web server there */
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	fk_tcp_ok = 0;
+	CHECK(!run_until_busy(2));
+	fk_tcp_ok = 1;
+	CHECK(log_has("firmware download failed, reason 8"));
+
+	/* firmware of the real device, from the controller's own cache: given up
+	 * at its first bytes, and its version is reported as before so the
+	 * controller does not send it every night */
+	memcpy(image, "UBNT", 4);
+	ask_upgrade("\"version\":\"7.1.26\",\"url\":\"http://192.0.2.1:8080/dl/firmware/USWED37/7.1.26/fw.bin\"");
+	CHECK(run_until_busy(2));
+	opens = fk_fw_opens;
+	serve("HTTP/1.1 200 OK\r\nContent-Length: 20971520\r\n\r\n", image, sizeof(image), 3000);
+	CHECK_EQ(fk_fw_opens, opens);
+	CHECK(!staged());
+	CHECK(log_has("upgrade request accepted, nothing installed, now reporting 7.1.26"));
+	CHECK_STR(uf_state.fwver, "7.1.26");
+	/* the right length, and still not one of ours */
+	ask_upgrade("\"version\":\"7.1.27\",\"url\":\"http://192.0.2.1:8080/fw.bin\"");
+	CHECK(run_until_busy(2));
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image));
+	CHECK(!staged());
+	CHECK_STR(uf_state.fwver, "7.1.27");
+
+	/* a URL that cannot be fetched and no version to report: nothing happens */
+	opens = fk_tcp_opens;
+	ask_upgrade("\"version\":\"unknown\",\"url\":\"https://192.0.2.9/fw.bin\"");
+	CHECK(log_has("firmware upgrade request ignored"));
+	ask_upgrade("\"url\":\"http://fw.example.org/fw.bin\"");
+	CHECK(log_has("firmware upgrade request ignored"));
+	ask_upgrade("\"url\":\"http://192.0.2.9\"");
+	CHECK(log_has("firmware upgrade request ignored"));
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	CHECK_EQ(fk_tcp_opens, opens + 4);	/* informs only */
+
+	/* a switch without a staging area */
+	make_image(1);
+	fk_fw_ok = 0;
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(run_until_busy(2));
+	serve(HDR_IMAGE, image, sizeof(image), sizeof(image));
+	fk_fw_ok = 1;
+	CHECK(!staged());
+	CHECK(log_has("firmware download failed, reason 3"));
+
+	/* an upgrade request is an answer of the controller like any other: it
+	 * confirms a configuration on trial, so no trial runs during a download */
+	push_cfg("cccccccccccccc01", "");
+	CHECK(uf_agent.trial);
+	ask_upgrade("\"url\":\"http://192.0.2.9/fw.bin\"");
+	CHECK(!uf_agent.trial);
+	CHECK(run_until_busy(2));
+	serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", image, 0, 0);
+	CHECK_STR(uf_self.cfgversion, "cccccccccccccc01");
+
+	/* back to the golden configuration, the version of the earlier tests and
+	 * an empty staging area */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond(setparam_cfg, 2);
+	confirm_cfg();
+	ask_upgrade("\"version\":\"2.1.9.100\",\"url\":\"http://x/fw.bin\"");
+	CHECK_STR(uf_state.fwver, "2.1.9.100");
+	memset(fk_flash + FK_FW_START, 0xff, UF_UPG_SIZE);
+}
+
 static void forget(void)
 {
 	uint8_t epoch[8];
@@ -1158,6 +1376,7 @@ void test_agent(void)
 #if UF_NPORTS <= 5
 	short_record_kept();
 #endif
+	firmware_upgrade();
 	forget();
 	backoff();
 	store_faults();

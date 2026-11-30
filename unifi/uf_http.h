@@ -59,10 +59,15 @@ struct uf_resp {
 	uint16_t body;		/* bytes stored */
 	uint32_t seen;		/* body bytes received, stored or not */
 	uint8_t oversize;	/* body did not fit; seen tells how big it was */
+	/* Started without a buffer: the body bytes of the last uf_resp_feed()
+	 * call, which the caller takes from where they were received */
+	UF_X const uint8_t *chunk;
+	uint16_t chunk_n;
 	uint16_t hdr_bytes;
 };
 extern UF_X struct uf_resp uf_resp;
 
+/* body = 0: the body is not stored, see uf_resp.chunk */
 void uf_resp_start(UF_X uint8_t * UF_X body, UF_X uint16_t max) UF_BANKED;
 /* Consumes received bytes. Returns uf_resp.state. The body may be stored in
  * the buffer the request is sent from: the first byte of a response stops the

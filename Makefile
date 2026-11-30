@@ -347,6 +347,7 @@ SRCS += \
 	unifi/uf_cfg.c \
 	unifi/uf_crypto.c \
 	unifi/uf_http.c \
+	unifi/uf_upg.c \
 	unifi/uf_hw.c \
 	unifi/uf_json.c \
 	unifi/uf_msg.c \

@@ -4,7 +4,7 @@ CFLAGS = $(SHAPE) -std=c11 -g -O1 -Wall -Wextra -Werror -Wno-unused-parameter \
 	-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I..
 SRCS = main.c ut.c fake_hw.c test_crypto.c test_tnbu.c test_cfg.c test_agent.c \
 	../uf_crypto.c ../uf_util.c ../uf_tnbu.c ../uf_json.c ../uf_cfg.c \
-	../uf_store.c ../uf_msg.c ../uf_http.c ../uf_agent.c
+	../uf_store.c ../uf_msg.c ../uf_http.c ../uf_upg.c ../uf_agent.c
 
 all: run
 

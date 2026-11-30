@@ -24,6 +24,7 @@
 #include "uf_http.h"
 #include "uf_hw.h"
 #include "uf_ident.h"
+#include "uf_upg.h"
 
 #ifdef __SDCC
 #pragma codeseg BANK5
@@ -66,6 +67,12 @@ static UF_X char a_prev_ver[UF_CFGVER_LEN];
 static UF_X char a_new_ver[UF_CFGVER_LEN];
 static UF_X char a_bad_ver[UF_CFGVER_LEN];
 static UF_X uint8_t a_bad_n, a_bad_said;
+
+/* Firmware download: one is due, one is the exchange in progress, and the
+ * version the request named, "" when it is none we could report. No
+ * configuration is on trial meanwhile: the request confirmed it. */
+static UF_X uint8_t a_dl_due, a_dl;
+static UF_X char a_up_ver[UF_FWVER_LEN];
 
 static uint8_t ver_eq(UF_X const char * UF_X a, UF_X const char * UF_X b)
 {
@@ -218,6 +225,16 @@ void uf_agent_init(UF_X const uint8_t * UF_X mac, UF_X const uint8_t * UF_X ctrl
 	uf_agent.next_disc = a_now;
 }
 
+uint8_t uf_agent_rx(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED
+{
+	if (!a_dl)
+		return uf_resp_feed(p, n);
+	/* A download lasts longer than an inform; it has to keep moving */
+	if (n)
+		uf_agent.busy_since = uh_uptime();
+	return uf_upg_rx(p, n);
+}
+
 uint8_t uf_agent_expired(void) UF_BANKED
 {
 	return uf_agent.phase == UF_AP_BUSY && uh_uptime() - uf_agent.busy_since > UF_XFER_TIMEOUT;
@@ -316,6 +333,19 @@ static void rollback(void)
 	schedule(1);
 }
 
+/* The request for the image is in uf_buf since the upgrade request */
+static void start_download(void)
+{
+	a_dl_due = 0;
+	a_dl = 1;
+	uf_xfer_start(uf_buf, uf_upg.req_len);
+	uf_resp_start(0, 0);
+	uf_agent.phase = UF_AP_BUSY;
+	uf_agent.busy_since = a_now;
+	if (!uh_tcp_open(uf_upg.ip, uf_upg.port))
+		uf_agent_done(UF_XR_CONNECT);
+}
+
 void uf_agent_poll(void) UF_BANKED
 {
 	if (!uf_agent.enabled || uf_agent.phase != UF_AP_IDLE)
@@ -326,6 +356,10 @@ void uf_agent_poll(void) UF_BANKED
 		rollback();
 	if (!uh_ip(uf_self.ip))
 		return;
+	if (a_dl_due) {
+		start_download();
+		return;
+	}
 	if (uf_agent.discovery && !adopted() && (int32_t)(a_now - uf_agent.next_disc) >= 0) {
 		uf_self.uptime = a_now;
 		uf_self.adopted = 0;
@@ -517,28 +551,74 @@ static void setparam(void)
 }
 
 /*
- * The controller asks the device to install a USWED35 firmware. Nothing is
- * downloaded or installed: that firmware is for different hardware. The
- * requested version is stored and reported, so the controller considers the
- * upgrade done instead of retrying it (with automatic updates, every night).
+ * The controller's own firmware for this model is for different hardware.
+ * Nothing of it is installed: the requested version is stored and reported,
+ * so the controller considers the upgrade done instead of retrying it (with
+ * automatic updates, every night).
+ */
+static void upgrade_in_name(void)
+{
+	uf_memcpy((UF_X uint8_t *)uf_state.fwver, (UF_X uint8_t *)a_up_ver, UF_FWVER_LEN);
+	if (!uf_store_commit())
+		uh_log("unifi: could not store the upgraded version", 0);
+	set_version();
+	uh_log_x("unifi: upgrade request accepted, nothing installed, now reporting ", uf_self.version);
+	schedule(1);
+}
+
+/*
+ * An upgrade request. A URL this agent can fetch (plain http, an address) is
+ * downloaded and installed when it is an image of this firmware for this
+ * board; uf_upg.c decides that. Anything else is an upgrade in name only,
+ * when the request names a version.
  */
 static void upgrade(void)
 {
 	UF_X const char * UF_X v = jstr(UF_JK_VERSION);
 	UF_X uint8_t i;
 
-	if (!a_auth || !adopted() || !version_ok(v)) {
+	a_up_ver[0] = 0;
+	if (!a_auth || !adopted()) {
 		uh_log("unifi: firmware upgrade request ignored", 0);
 		return;
 	}
-	for (i = 0; v[i]; i++)
-		uf_state.fwver[i] = v[i];
-	uf_state.fwver[i] = 0;
-	if (!uf_store_commit())
-		uh_log("unifi: could not store the upgraded version", 0);
-	set_version();
-	uh_log_x("unifi: upgrade request accepted, nothing installed, now reporting ", uf_self.version);
-	schedule(1);
+	if (version_ok(v)) {
+		for (i = 0; v[i]; i++)
+			a_up_ver[i] = v[i];
+		a_up_ver[i] = 0;
+	}
+	if (jstr(UF_JK_URL) && uf_upg_begin(uf_buf, jstr(UF_JK_URL))) {
+		a_dl_due = 1;
+		uh_log("unifi: firmware download requested, from port ", uf_upg.port);
+		return;
+	}
+	if (a_up_ver[0])
+		upgrade_in_name();
+	else
+		uh_log("unifi: firmware upgrade request ignored", 0);
+}
+
+/* The download ended. A complete image for this board is installed by the
+ * boot code, so the switch restarts. */
+static void download_done(UF_X uint8_t result)
+{
+	if (result == UF_XR_CONNECT)
+		uf_upg.err = UF_UE_CONNECT;
+	if (uf_upg_finish()) {
+		/* The new firmware reports its own version */
+		uf_state.fwver[0] = 0;
+		if (!uf_store_commit())
+			uh_log("unifi: could not store the version change", 0);
+		uh_log("unifi: firmware image stored, restarting to install it", 0);
+		uh_reboot();
+		schedule(uf_agent.interval);
+		return;
+	}
+	uh_log("unifi: firmware download failed, reason ", uf_upg.err);
+	if (uf_upg.err == UF_UE_NOT_OURS && a_up_ver[0])
+		upgrade_in_name();
+	else
+		schedule(1);
 }
 
 static uint8_t is_reset_type(void)
@@ -648,6 +728,11 @@ void uf_agent_done(UF_X uint8_t result) UF_BANKED
 		return;
 	uf_agent.phase = UF_AP_IDLE;
 	a_now = uh_uptime();
+	if (a_dl) {
+		a_dl = 0;
+		download_done(result);
+		return;
+	}
 	if (result != UF_XR_OK || uf_resp.state != UF_RS_DONE) {
 		failed();
 		return;

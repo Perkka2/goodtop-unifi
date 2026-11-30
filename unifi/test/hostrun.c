@@ -52,6 +52,33 @@ uint8_t uh_flash_write(uint32_t a, const uint8_t *b, uint16_t n)
 	save_flash();
 	return 1;
 }
+/* The staging area of a firmware image. A committed image is saved as
+ * $CAPDIR/staged.bin, to compare it with the file that was served. */
+#define FW_START	0x80000
+uint8_t uh_fw_open(void) { memset(flash + FW_START, 0xff, 0x1000); return 1; }
+uint8_t uh_fw_write(uint32_t off, const uint8_t *b, uint16_t n)
+{
+	for (uint16_t i = 0; i < n; i++) {
+		if (!((off + i) & 0xfff))
+			memset(flash + FW_START + off + i, 0xff, 0x1000);
+		flash[FW_START + off + i] &= b[i];
+	}
+	return 1;
+}
+uint8_t uh_fw_commit(void)
+{
+	char path[512];
+	FILE *f;
+
+	flash[FW_START] &= 0x00;
+	flash[FW_START + 1] &= 0x40;
+	snprintf(path, sizeof(path), "%s/staged.bin", getenv("CAPDIR") ? getenv("CAPDIR") : ".");
+	if ((f = fopen(path, "wb"))) {
+		fwrite(flash + FW_START, 1, 0x80000, f);
+		fclose(f);
+	}
+	return 1;
+}
 uint32_t uh_uptime(void) { return (uint32_t)(time(NULL) - t0) + 1; }
 void uh_random(uint8_t *b, uint8_t n) { arc4random_buf(b, n); }
 void uh_log(const char *m, uint16_t v) { printf("[%4u] %s%u\n", uh_uptime(), m, v); }
@@ -161,7 +188,7 @@ static void do_tcp(void)
 		uf_xfer_acked();
 	}
 	while ((n = recv(s, buf, sizeof(buf), 0)) > 0) {
-		uint8_t st = uf_resp_feed(buf, (uint16_t)n);
+		uint8_t st = uf_agent_rx(buf, (uint16_t)n);
 		if (st >= UF_RS_DONE)
 			break;
 	}

@@ -624,7 +624,9 @@ static uint8_t net_ok(void)
 		if (n_gw && ((uf_sys.net.ip[n_i] ^ uf_sys.net.gw[n_i]) & uf_sys.net.mask[n_i]))
 			return 0;
 	}
-	return n_host && n_all;
+	if (!n_host)
+		return 0;
+	return n_all;
 }
 
 static void sys_stp_line(void)

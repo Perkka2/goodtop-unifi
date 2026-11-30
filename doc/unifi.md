@@ -180,9 +180,36 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
 ## Firmware upgrades
 
 The device reports `required_version` 99.0.0 (`UNIFI_REQUIRED_VERSION`); the controller only offers
-firmware at least that new, so it does not push USWED35 firmware. If an upgrade request arrives anyway
-(GCM-authenticated, adopted), nothing is downloaded: the requested version is stored in flash and
-reported from then on. Forget and the factory reset return to the built-in `UNIFI_VERSION`.
+firmware at least that new, so it does not push the firmware of the real device.
+
+An upgrade request (`_type` `upgrade`, GCM-authenticated, adopted) is handled by its `url`:
+
+- `http://a.b.c.d[:port]/path`: the agent fetches it (`uf_upg.c`). This is what the controller sends
+  for a custom upgrade (`cmd/devmgr` with `upgrade-external`), with `version` `unknown`. The inform
+  cycle pauses for the download; the request for the image is built in the shared buffer.
+- Anything else (https, a host name), or a download that turns out not to be an image of this
+  firmware: nothing is installed. When the request names a version, it is stored in flash and
+  reported from then on, so the controller does not repeat the request. Forget and the factory
+  reset return to the built-in `UNIFI_VERSION`.
+
+The image goes to the staging area of the web update (0x80000, 512 KiB), one flash page at a time
+from the network buffer, so no RAM holds it. The boot code installs a staged image that starts
+with `00 40` and has the image checksum (CRC-16, 0xb001 over the 512 KiB). The agent checks more,
+and before the boot code can see the image: the two leading bytes are checked and left unwritten
+until the end, and written only when
+
+- the server answered 200 with `Content-Length: 524288`,
+- all 512 KiB arrived and their CRC-16 is 0xb001,
+- the image contains the marker `0x7f "uf-image <model> <PCB name>\n"` of this build
+  (`uf_upg_marker`). Every image with the agent carries its own marker, because the search
+  compares against it. An image for another board, for another UniFi model or without the agent
+  has a different one or none.
+
+A restart at any time before that finds no image. After the two bytes are written and read back,
+the stored version is cleared, so the new image reports its own, and the switch restarts.
+`unifi: firmware download failed, reason N` in the log names the cause (`UF_UE_*` in `uf_upg.h`).
+Host tests and the simulator only: `upgrade-external` from the test controller made the host build
+of the agent download a real image from a local web server, and the staged copy was identical.
 
 ## Safety
 
@@ -193,6 +220,10 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 - A configuration that passes the guard and still cuts off the controller is taken back after
   150 s, see "Trial of a new configuration" above.
 - Other controller commands are logged and ignored; firmware upgrades are handled as described above.
+- A firmware image is only installed from an authenticated request, and only when it is complete,
+  has the checksum of an image and is built for this board and model. The download itself is
+  plain HTTP: the checksum finds damage, not a forged image, so the web server and the network
+  between it and the switch have to be trusted, as for the web update.
 - Adoption state uses two flash sectors (0x180000, 0x181000) with CRC and sequence numbers; a
   sector holding data that is not the agent's is never erased.
 - GCM nonces are a stored epoch (written before the first GCM message of each boot) plus a counter.

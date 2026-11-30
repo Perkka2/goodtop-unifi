@@ -43,6 +43,18 @@ void uh_locate(UF_X uint8_t on) UF_BANKED;
 /* Take PoE off UniFi port p for a few seconds */
 void uh_poe_cycle(UF_X uint8_t p) UF_BANKED;
 
+/*
+ * Staging area for a firmware image of UF_UPG_SIZE bytes (uf_upg.h). The
+ * boot code installs what it finds there when the first two bytes are those
+ * of an image, so the agent writes these last, with uh_fw_commit().
+ */
+/* Makes the area ready for a new image. Returns 0 when there is none */
+uint8_t uh_fw_open(void) UF_BANKED;
+/* Writes image bytes at offset off; offsets only grow, and start at 2 */
+uint8_t uh_fw_write(UF_X uint32_t off, UF_X const uint8_t * UF_X buf, UF_X uint16_t len) UF_BANKED;
+/* Writes the first two bytes, 00 40. Returns 1 when they read back */
+uint8_t uh_fw_commit(void) UF_BANKED;
+
 #define UF_AE_NONE	0
 #define UF_AE_VERIFY	1	/* hardware read-back differs from the plan */
 #define UF_AE_TABLE	2	/* hardware table/scan failed */

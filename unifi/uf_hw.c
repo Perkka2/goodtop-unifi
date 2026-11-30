@@ -99,6 +99,7 @@ static __xdata uint8_t ctrl_ip[4];
 static __xdata uint16_t ctrl_port = 8080;
 static __xdata uint8_t g_started;
 extern __xdata uint16_t management_vlan;
+extern __xdata uint32_t flash_size;
 
 static __xdata uint8_t ctrl_auto = 1;		/* follow the gateway until adopted */
 static __xdata uint8_t cfg_off;			/* "unifi off" before the agent started */
@@ -150,6 +151,92 @@ uint8_t uh_flash_write(__xdata uint32_t addr, __xdata const uint8_t * __xdata bu
 	flash_region.addr = addr;
 	flash_region.len = len;
 	flash_write_bytes((__xdata uint8_t *)buf);
+	return 1;
+}
+
+/*
+ * The staging area of firmware updates, FIRMWARE_UPLOAD_START and the
+ * 512 KiB after it. The boot code installs an image it finds there, and it
+ * knows one by its first two bytes. A sector is erased when the write
+ * reaches its first byte; the first sector, where writing starts at the
+ * third byte, by uh_fw_open().
+ */
+#define FW_END	((uint32_t)FIRMWARE_UPLOAD_START * 2)
+
+static __xdata uint32_t fw_addr, fw_end;
+static __xdata uint16_t fw_n;
+static __xdata uint8_t fw_sig[2];
+
+uint8_t uh_fw_open(void) __banked
+{
+	if (flash_size < FW_END)
+		return 0;
+	flash_region.addr = FIRMWARE_UPLOAD_START;
+	flash_sector_erase();
+	return 1;
+}
+
+/* The 32-bit sums of uh_fw_write(), one to a function: inside it the
+ * compiler keeps a value in internal RAM for them */
+static void fw_first(void)
+{
+	fw_addr += FIRMWARE_UPLOAD_START;
+}
+
+static void fw_last(void)
+{
+	fw_end += fw_addr;
+}
+
+static void fw_next(void)
+{
+	fw_addr += fw_n;
+}
+
+uint8_t uh_fw_write(__xdata uint32_t off, __xdata const uint8_t * __xdata buf, __xdata uint16_t len) __banked
+{
+	fw_addr = off;
+	fw_first();
+	fw_end = len;
+	fw_last();
+	if (off < 2)
+		return 0;
+	if (fw_end > FW_END)
+		return 0;
+	while (len) {
+		/* One flash page at a time: a page program does not cross pages */
+		fw_n = FLASH_PAGE_SIZE - ((uint16_t)fw_addr & (FLASH_PAGE_SIZE - 1));
+		if (fw_n > len)
+			fw_n = len;
+		if (!((uint16_t)fw_addr & (FLASH_SECTOR_SIZE - 1))) {
+			flash_region.addr = fw_addr;
+			flash_sector_erase();
+		}
+		flash_region.addr = fw_addr;
+		flash_region.len = fw_n;
+		flash_write_bytes((__xdata uint8_t *)buf);
+		buf += fw_n;
+		fw_next();
+		len -= fw_n;
+	}
+	return 1;
+}
+
+uint8_t uh_fw_commit(void) __banked
+{
+	fw_sig[0] = 0x00;
+	fw_sig[1] = 0x40;
+	flash_region.addr = FIRMWARE_UPLOAD_START;
+	flash_region.len = 2;
+	flash_write_bytes(fw_sig);
+	fw_sig[0] = fw_sig[1] = 0xff;
+	flash_region.addr = FIRMWARE_UPLOAD_START;
+	flash_region.len = 2;
+	flash_read_bulk(fw_sig);
+	if (fw_sig[0] != 0x00)
+		return 0;
+	if (fw_sig[1] != 0x40)
+		return 0;
 	return 1;
 }
 
@@ -1151,7 +1238,7 @@ void uf_tcp_appcall(void) __banked
 	if (uip_newdata()) {
 		if (uf_rx_port < 10)
 			uplink_log = uf_rx_port;
-		st = uf_resp_feed(uip_appdata, uip_len);
+		st = uf_agent_rx(uip_appdata, uip_len);
 		if (st == UF_RS_DONE || st == UF_RS_ERROR) {
 			uip_close();
 			finish(st == UF_RS_DONE ? UF_XR_OK : UF_XR_ABORT);
