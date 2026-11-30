@@ -134,7 +134,20 @@ configuration and also clears the UniFi adoption, keeping the GCM nonce epoch.
 - Controller commands, all only from GCM-authenticated responses: `reboot`, `set-locate` and
   `unset-locate` (all LED outputs toggled twice a second, reported as `locating`), `power-cycle`
   (PoE off for 3 s). A command arrives with the response to the next inform.
-- Telemetry: link, speed and packet/error counters per port, and the chip temperature.
+- Telemetry: link, speed and packet/error counters per port, the multicast and broadcast packets
+  in both directions (`rx_multicast`, `rx_broadcast`, `tx_multicast`, `tx_broadcast`), and the chip
+  temperature. `overheating` is true from `UF_OVERHEAT_C` (100 °C). `rx_dropped` and `tx_dropped`
+  are always 0: which counter of the chip counts drops is not known.
+- Port mirroring: `switch.port.N.opmode=mirror` with `switch.port.N.mirror_port=M` makes port N the
+  monitor port for everything port M receives and sends. One session, which is what the inform
+  claims with `switch_caps.max_mirror_sessions`. The port is reported with `op_mode` `mirror`.
+- Trial of a new configuration: a configuration that replaces an applied one is stored in flash
+  only when an inform has got through with it. Without one in `UF_TRIAL_SECS` (150 s) the earlier
+  configuration is applied again, and the switch reports the earlier cfgversion, so the controller
+  sends the new one again. A configuration that went this way twice is refused until it changes or
+  the switch restarts (`unifi status`: config error 12). A restart during the trial also comes up
+  with the earlier configuration. The first configuration after an adoption has no trial.
+- A rejected configuration is logged with its error, the line number and the start of the line.
 - Clients: the learned entries of the address table go into the `mac_table` of their port, as
   `mac` and `vlan`; the controller works out the uptime itself. A report carries at most
   `UF_MACS_MAX` (24) of them and the next one continues where it stopped. Network 10.6.109 keeps a
@@ -154,6 +167,8 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
 - Configuration is only applied from responses whose GCM tag verified.
 - The uplink guard refuses configurations that would disable the uplink or take the untagged
   management VLAN off it. Only management VLAN 1 is supported.
+- A configuration that passes the guard and still cuts off the controller is taken back after
+  150 s, see "Trial of a new configuration" above.
 - Other controller commands are logged and ignored; firmware upgrades are handled as described above.
 - Adoption state uses two flash sectors (0x180000, 0x181000) with CRC and sequence numbers; a
   sector holding data that is not the agent's is never erased.
@@ -174,7 +189,11 @@ reported from then on. Forget and the factory reset return to the built-in `UNIF
   forwarding does not.
 - Responses larger than 8 KiB are rejected (largest seen: about 3 KiB; each claimed capability
   bit adds lines for every port).
-- Flow control, aggregation, mirroring and IGMP snooping from the controller are not applied.
+- Flow control, aggregation and IGMP snooping from the controller are not applied. The controller
+  does not let a port be put in an aggregate: the inform claims no `max_aggregate_sessions`. If it
+  sends `opmode=aggregate` anyway, the configuration is accepted, the ports keep switching on their
+  own and the log says so.
+- The external RAM is 95 % used with the ten-port PoE shape (about 2.4 KiB free).
 - `uf_cfg.c` is in BANK4; BANK5 has no room for it.
 
 ## Flash backup without a programmer

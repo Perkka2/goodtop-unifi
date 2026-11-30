@@ -13,16 +13,16 @@
 #ifndef UF_RX_SIZE
 #define UF_RX_SIZE	8192
 #endif
-/* The inform JSON takes about 0.6 KiB per reported port, and 1 KiB for the
+
+/* The inform JSON takes up to 0.8 KiB per reported port, and 1 KiB for the
  * UF_MACS_MAX clients of one report */
 #ifndef UF_TX_SIZE
 #if UF_NPORTS <= 5
-#define UF_TX_SIZE	7168
+#define UF_TX_SIZE	7680
 #else
-#define UF_TX_SIZE	11264
+#define UF_TX_SIZE	12544
 #endif
 #endif
-
 /* Agent phases */
 #define UF_AP_OFF	0	/* disabled */
 #define UF_AP_IDLE	1	/* waiting for the next inform */
@@ -37,6 +37,15 @@
 #define UF_INTERVAL_MAX	300
 #define UF_BACKOFF_MAX	120
 #define UF_XFER_TIMEOUT	20
+/*
+ * A configuration that replaces an earlier one is on trial until an inform
+ * gets through with it. Without one in UF_TRIAL_SECS the earlier
+ * configuration is applied again. A configuration that went this way
+ * UF_TRIAL_TRIES times is refused until it changes or the switch restarts.
+ */
+#define UF_TRIAL_SECS	150
+#define UF_TRIAL_RETRY	15	/* longest wait between informs during the trial */
+#define UF_TRIAL_TRIES	2
 
 struct uf_agent {
 	uint8_t phase;
@@ -53,6 +62,9 @@ struct uf_agent {
 	uint8_t epoch_ok;	/* this boot's nonce epoch is committed */
 	uint8_t nonce_ctr[8];
 	uint8_t applied;	/* a system_cfg was applied this boot */
+	uint8_t trial;		/* the applied configuration is not confirmed yet */
+	uint32_t trial_since;
+	uint8_t n_rollback;	/* times the earlier configuration came back */
 	uint32_t time_base;	/* controller UTC seconds minus uptime, 0 when unknown */
 	/* counters and last results for status and tests */
 	uint16_t n_inform;

@@ -44,6 +44,16 @@ struct uf_tport {
 #define UF_CAP_STP	0x40
 #define UF_FEATURE_CAPS	(UF_CAP_ISOLATION | UF_CAP_STORM | UF_CAP_EGRESS | UF_CAP_STP)
 
+/* The chip temperature from which the switch reports that it is overheating */
+#ifndef UF_OVERHEAT_C
+#define UF_OVERHEAT_C	100
+#endif
+
+#define UF_TC_RX_MCAST	0
+#define UF_TC_RX_BCAST	1
+#define UF_TC_TX_MCAST	2
+#define UF_TC_TX_BCAST	3
+
 /* LLDP neighbours reported to the controller, at most one per UniFi port */
 #define UF_LLDP_MAX	8
 #define UF_LLDP_ID_LEN	13	/* port ID text, NUL terminated */
@@ -81,11 +91,14 @@ struct uf_tele {
 	uint8_t nmacs;
 	struct uf_tmac mac[UF_MACS_MAX];
 	uint8_t temp;		/* degrees Celsius, 0 = not reported */
+	uint8_t overheat;	/* temp is at or above UF_OVERHEAT_C */
 	uint8_t locating;	/* the LEDs flash; the controller then offers to stop it */
 	/* Per port: speed and duplex are set by the controller, no autonegotiation.
 	 * Kept out of uf_tport: its size decides how much internal RAM SDCC
 	 * needs for the port loop, and there is none to spare. */
 	uint8_t forced[UF_NPORTS];
+	/* Multicast and broadcast packets, big endian 64-bit: UF_TC_* */
+	uint8_t cast[UF_NPORTS][4][8];
 #if UF_POE_PORTS
 	uint16_t poe_budget;	/* watts the power supply has for PoE, 0 = not reported */
 #endif

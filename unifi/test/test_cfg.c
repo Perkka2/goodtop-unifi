@@ -190,7 +190,25 @@ static void system_cfg_cases(void)
 	CHECK_EQ(sys("switch.vlan.1.id=5\nswitch.vlan.2.id=5\n"), UF_CE_DUP_VID);
 	CHECK_EQ(sys("switch.vlan.x.id=5\n"), UF_CE_SYNTAX);
 	CHECK_EQ(sys("switch.port.1.pvid=abc\n"), UF_CE_VALUE);
-	CHECK_EQ(sys("switch.port.1.opmode=mirror\n"), UF_CE_OPMODE);
+	CHECK_EQ(sys("switch.port.1.opmode=routed\n"), UF_CE_OPMODE);
+	CHECK_EQ(uf_sys.err_line, 1);
+	CHECK_STR(uf_sys.err_text, "switch.port.1.opmode=routed");
+	/* a mirror port needs its source port, and there is one session */
+	CHECK_EQ(sys("switch.port.1.opmode=mirror\n"), UF_CE_MIRROR);
+	CHECK_EQ(sys("switch.port.1.opmode=mirror\nswitch.port.1.mirror_port=2\n"
+		     "switch.port.3.opmode=mirror\nswitch.port.3.mirror_port=2\n"), UF_CE_MIRROR);
+	CHECK_EQ(sys("switch.port.1.opmode=mirror\nswitch.port.1.mirror_port=1\n"), UF_CE_VALUE);
+	CHECK_EQ(sys("switch.port.1.opmode=mirror\nswitch.port.1.mirror_port=0\n"), UF_CE_VALUE);
+	CHECK_EQ(sys("switch.port.1.opmode=mirror\nswitch.port.1.mirror_port=99\n"), UF_CE_VALUE);
+	CHECK_EQ(sys("switch.port.3.mirror_port=4\nswitch.port.3.opmode=mirror\n"), 0);
+	CHECK_EQ(uf_plan.mirror_dst, 3);
+	CHECK_EQ(uf_plan.mirror_src, 4);
+	/* a source port alone is not a mirror; an aggregate is accepted and counted */
+	CHECK_EQ(sys("switch.port.3.mirror_port=4\nswitch.port.3.opmode=switch\n"
+		     "switch.port.1.opmode=aggregate\nswitch.port.1.lag=1\nswitch.port.2.opmode=aggregate\nswitch.port.2.lag=1\n"), 0);
+	CHECK_EQ(uf_plan.mirror_dst, 0);
+	CHECK_EQ(uf_sys.n_aggregate, 2);
+	CHECK_EQ(uf_sys.n_unknown, 0);
 	CHECK_EQ(sys("switch.managementvlan=20\n"), UF_CE_MGMT_VLAN);
 	CHECK_EQ(sys("switch.vlan.1.port.2.mode\n"), UF_CE_SYNTAX);
 	{

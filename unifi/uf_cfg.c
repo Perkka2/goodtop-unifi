@@ -6,6 +6,8 @@
  *   switch.vlan.<V>.id=<vid>  .mode=untagged|tagged  .status=enabled
  *   switch.vlan.<V>.port.<P>.mode=untagged|tagged|exclude
  *   switch.port.<P>.name=..  .opmode=switch  .pvid=<vid>  .status=disabled
+ *   switch.port.<P>.opmode=mirror  .mirror_port=<source port>
+ *   switch.port.<P>.opmode=aggregate  .lag=<group>   (on every member)
  *   switch.port.<P>.poe=auto|shutdown  (PoE models; Network 10.6.109)
  *   switch.port.<P>.autoneg=disabled  .speed=10|100|1000  .duplex=enabled|disabled
  *   switch.jumboframes=enabled|disabled
@@ -232,10 +234,15 @@ static UF_X struct uf_svlan * UF_X p_sv;
 
 static void sys_fail(UF_X uint8_t e)
 {
-	if (!uf_sys.err) {
-		uf_sys.err = e;
-		uf_sys.err_line = s_line;
-	}
+	UF_X uint8_t i;
+
+	if (uf_sys.err)
+		return;
+	uf_sys.err = e;
+	uf_sys.err_line = s_line;
+	for (i = 0; ks + i < ve && i < UF_ERR_TEXT_LEN - 1; i++)
+		uf_sys.err_text[i] = (ks[i] >= 0x20 && ks[i] < 0x7f) ? ks[i] : '_';
+	uf_sys.err_text[i] = 0;
 }
 
 static UF_X struct uf_svlan *vlan_slot(UF_X uint16_t idx)
@@ -383,8 +390,21 @@ static void sys_port_line(void)
 		else if (!val_is("enabled"))
 			{ sys_fail(UF_CE_VALUE); return; }
 	} else if (key_rest_is("opmode")) {
-		if (!val_is("switch"))
+		if (val_is("switch"))
+			sp->opmode = UF_OP_SWITCH;
+		else if (val_is("mirror"))
+			sp->opmode = UF_OP_MIRROR;
+		else if (val_is("aggregate"))
+			sp->opmode = UF_OP_AGGREGATE;
+		else
 			{ sys_fail(UF_CE_OPMODE); return; }
+	} else if (key_rest_is("mirror_port")) {
+		v = dec(vs, ve);
+		if (!v || v > UF_NPORTS || v == port)
+			{ sys_fail(UF_CE_VALUE); return; }
+		sp->mirror_src = (uint8_t)v;
+	} else if (key_rest_is("lag")) {
+		/* the group number: the aggregate is not applied, see uf_plan_build() */
 #if UF_POE_PORTS
 	} else if (key_rest_is("poe")) {
 		/* Network 10.6.109 sends auto, and shutdown for "Off"; any other
@@ -677,6 +697,18 @@ uint8_t uf_plan_build(void) UF_BANKED
 		uf_memcpy(uf_plan.egress[p_j], uf_sys.p[p_j].egress, 3);
 		if (uf_sys.p[p_j].storm_on && uf_sys.p[p_j].storm_rate)
 			uf_memcpy((UF_X uint8_t *)uf_plan.storm[p_j], (UF_X uint8_t *)uf_sys.p[p_j].storm, sizeof(uf_plan.storm[0]));
+	}
+	/* One mirror session. Aggregates are counted and not applied: the ports
+	 * keep switching on their own, which is what the controller is told. */
+	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
+		if (uf_sys.p[p_j].opmode == UF_OP_AGGREGATE) {
+			uf_sys.n_aggregate++;
+		} else if (uf_sys.p[p_j].opmode == UF_OP_MIRROR) {
+			if (uf_plan.mirror_dst || !uf_sys.p[p_j].mirror_src)
+				return UF_CE_MIRROR;
+			uf_plan.mirror_dst = p_j + 1;
+			uf_plan.mirror_src = uf_sys.p[p_j].mirror_src;
+		}
 	}
 	uf_memcpy((UF_X uint8_t *)&uf_plan.m, (UF_X uint8_t *)&uf_sys.m, sizeof(uf_plan.m));
 	if (uf_sys.ntp_off)

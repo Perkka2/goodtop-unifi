@@ -144,6 +144,15 @@ static int log_has(const char *s)
 	return strstr(fk_log, s) != NULL;
 }
 
+/* The next inform gets through: a configuration on trial is confirmed and stored */
+static void confirm_cfg(void)
+{
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	CHECK(!uf_agent.trial);
+}
+
 /* Every port named to the limit and every counter at its maximum still has
  * to fit the transmit buffer, or the device would stop informing */
 static void inform_worst_case(void)
@@ -244,8 +253,8 @@ static void pending_and_adoption(void)
 			    "{\"mac\":\"02:c1:03:00:00:02\",\"vlan\":20}]},{\"port_idx\":4,"));
 	CHECK(strstr(plain, "\"mac_table\":[{\"mac\":\"a8:20:66:35:07:5c\",\"vlan\":4094}]}"));
 	CHECK(strstr(plain, "\"autoneg\":true,\"mac_table\":[]},{\"port_idx\":2,"));
-	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
-	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"state\":"));
+	CHECK(strstr(plain, ",\"switch_caps\":{\"feature_caps\":108,\"max_mirror_sessions\":1,\"vlan_caps\":7},\"locating\":false,\"has_temperature\":true"));
+	CHECK(strstr(plain, ",\"has_temperature\":true,\"general_temperature\":41,\"overheating\":false,\"state\":"));
 	/* port 5 has a forced link, the others autonegotiate */
 	CHECK(strstr(plain, "\"port_idx\":5,") && strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":")
 	      == strstr(strstr(plain, "\"port_idx\":5,"), "\"autoneg\":false,\"mac_table\""));
@@ -493,6 +502,7 @@ static void stale_cfgversion_push(void)
 		 "switch.port.5.pvid=2\\nswitch.vlan.2.port.1.mode=tagged\\n\"}");
 	respond(msg, 2);
 	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	confirm_cfg();
 	CHECK_STR(uf_state.cfgversion, "7066c2ce192f33b9");
 	/* without any usable version nothing is claimed */
 	CHECK(run_until_busy(40));
@@ -508,6 +518,133 @@ static void stale_cfgversion_push(void)
 	take_request(authkey);
 	respond(setparam_cfg, 2);
 	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	confirm_cfg();
+}
+
+#define CFG_B_BODY "switch.vlan.1.id=1\\nswitch.vlan.1.mode=untagged\\nswitch.port.2.name=trial\\n"
+
+/* Pushes a small configuration with the given version in the response to the next inform */
+static void push_cfg(const char *ver, const char *extra)
+{
+	char msg[1024];
+
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	snprintf(msg, sizeof(msg), "{\"_type\":\"setparam\",\"cfgversion\":\"%s\",\"mgmt_cfg\":\"cfgversion=%s\\n"
+		 "use_aes_gcm=true\\n\",\"system_cfg\":\"" CFG_B_BODY "%s\"}", ver, ver, extra);
+	respond(msg, 2);
+}
+
+/* No inform gets through for as long as a trial lasts */
+static void lose_controller(void)
+{
+	uint32_t until = fk_uptime + UF_TRIAL_SECS + 2 * UF_TRIAL_RETRY + UF_XFER_TIMEOUT;
+
+	while (fk_uptime < until) {
+		if (run_until_busy(1))
+			uf_agent_done(UF_XR_CONNECT);
+	}
+}
+
+/*
+ * A configuration that replaces another one is on trial until an inform gets
+ * through. Until then flash keeps the earlier one, and without an inform the
+ * earlier one is applied again.
+ */
+static void trial_and_rollback(void)
+{
+	int applies;
+
+	/* confirmed by the next answer of the controller */
+	push_cfg("bbbbbbbbbbbbbbb1", "");
+	CHECK(uf_agent.trial);
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb1");
+	CHECK_STR(uf_state.cfgversion, "7066c2ce192f33b9");
+	CHECK_EQ(fk_applied.nv, 1);
+	fk_log[0] = 0;
+	confirm_cfg();
+	CHECK(log_has("config confirmed"));
+	CHECK_STR(uf_state.cfgversion, "bbbbbbbbbbbbbbb1");
+	CHECK_EQ(uf_agent.n_rollback, 0);
+
+	/* the controller is gone after the next one: back to the one before */
+	push_cfg("bbbbbbbbbbbbbbb2", "switch.vlan.2.id=2\\nswitch.vlan.2.mode=tagged\\n");
+	CHECK(uf_agent.trial);
+	CHECK_EQ(fk_applied.nv, 2);
+	fk_log[0] = 0;
+	lose_controller();
+	CHECK(!uf_agent.trial);
+	CHECK_EQ(uf_agent.n_rollback, 1);
+	CHECK(log_has("no contact with the controller since config bbbbbbbbbbbbbbb2"));
+	CHECK(log_has("earlier config applied again, cfgversion bbbbbbbbbbbbbbb1"));
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb1");
+	CHECK_STR(uf_state.cfgversion, "bbbbbbbbbbbbbbb1");
+	CHECK_EQ(fk_applied.nv, 1);
+	/* it reports the earlier version, so the controller sends the same again:
+	 * tried a second time, then refused */
+	push_cfg("bbbbbbbbbbbbbbb2", "switch.vlan.2.id=2\\nswitch.vlan.2.mode=tagged\\n");
+	CHECK(strstr(plain, "\"cfgversion\":\"bbbbbbbbbbbbbbb1\""));
+	CHECK(uf_agent.trial);
+	lose_controller();
+	CHECK_EQ(uf_agent.n_rollback, 2);
+	CHECK_EQ(fk_applied.nv, 1);
+	applies = fk_apply_count;
+	fk_log[0] = 0;
+	push_cfg("bbbbbbbbbbbbbbb2", "switch.vlan.2.id=2\\nswitch.vlan.2.mode=tagged\\n");
+	CHECK(!uf_agent.trial);
+	CHECK_EQ(fk_apply_count, applies);
+	CHECK_EQ(uf_agent.last_cfg_err, UF_CE_ROLLED_BACK);
+	CHECK(log_has("config refused, it cut off the controller before: bbbbbbbbbbbbbbb2"));
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb1");
+	/* said once, not with every answer */
+	fk_log[0] = 0;
+	push_cfg("bbbbbbbbbbbbbbb2", "switch.vlan.2.id=2\\nswitch.vlan.2.mode=tagged\\n");
+	CHECK(!log_has("config refused"));
+	CHECK_EQ(fk_apply_count, applies);
+
+	/* a changed configuration is taken; this one mirrors port 4 to port 3
+	 * and has two ports in an aggregate, which is accepted and not applied */
+	fk_log[0] = 0;
+	push_cfg("bbbbbbbbbbbbbbb3", "switch.port.3.opmode=mirror\\nswitch.port.3.mirror_port=4\\n"
+		 "switch.port.1.opmode=aggregate\\nswitch.port.1.lag=1\\nswitch.port.5.opmode=aggregate\\nswitch.port.5.lag=1\\n");
+	CHECK_EQ(fk_apply_count, applies + 1);
+	CHECK(uf_agent.trial);
+	CHECK_EQ(fk_applied.mirror_dst, 3);
+	CHECK_EQ(fk_applied.mirror_src, 4);
+	CHECK(log_has("link aggregation is not supported, ports that stay separate: 2"));
+	confirm_cfg();
+	CHECK_STR(uf_state.cfgversion, "bbbbbbbbbbbbbbb3");
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	CHECK(strstr(plain, "\"port_idx\":3,") && strstr(strstr(plain, "\"port_idx\":3,"), "\"op_mode\":")
+	      == strstr(strstr(plain, "\"port_idx\":3,"), "\"op_mode\":\"mirror\",\"mirror_port_idx\":4,\"rx_multicast\":"));
+	CHECK(strstr(strstr(plain, "\"port_idx\":4,"), "\"op_mode\":") == strstr(strstr(plain, "\"port_idx\":4,"), "\"op_mode\":\"switch\""));
+	CHECK(strstr(strstr(plain, "\"port_idx\":1,"), "\"op_mode\":") == strstr(strstr(plain, "\"port_idx\":1,"), "\"op_mode\":\"switch\""));
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+
+	/* a rejected configuration names its line */
+	fk_log[0] = 0;
+	push_cfg("bbbbbbbbbbbbbbb4", "switch.port.2.opmode=routed\\n");
+	CHECK_EQ(uf_agent.last_cfg_err, UF_CE_OPMODE);
+	CHECK(log_has("rejected line: switch.port.2.opmode=routed"));
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb3");
+
+	/* a restart during a trial comes up with the confirmed configuration */
+	push_cfg("bbbbbbbbbbbbbbb5", "");
+	CHECK(uf_agent.trial);
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb5");
+	boot();
+	CHECK(!uf_agent.trial);
+	CHECK_STR(uf_self.cfgversion, "bbbbbbbbbbbbbbb3");
+	CHECK_EQ(fk_applied.mirror_dst, 3);
+
+	/* restore the golden config for the reboot test */
+	CHECK(run_until_busy(40));
+	take_request(authkey);
+	respond(setparam_cfg, 2);
+	CHECK_STR(uf_self.cfgversion, "7066c2ce192f33b9");
+	CHECK_EQ(fk_applied.mirror_dst, 0);
+	confirm_cfg();
 }
 
 static void reboot_resumes(void)
@@ -915,6 +1052,7 @@ void test_agent(void)
 	tamper_and_policy();
 	oversize();
 	stale_cfgversion_push();
+	trial_and_rollback();
 	reboot_resumes();
 	old_plan_kept();
 	forget();

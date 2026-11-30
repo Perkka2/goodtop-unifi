@@ -46,6 +46,10 @@ The controller was a self-hosted UniFi Network 10.6.109.
 | Byte counters for each port (traffic in UniFi) | Tested |
 | Processor load and memory use in UniFi | Tested |
 | Client lists for each port | Tested |
+| Broadcast and multicast counters for each port | Not tested |
+| Port mirroring | Not tested |
+| Return to the earlier configuration when a new one cuts off the controller | Not tested |
+| Overheating flag in UniFi (chip at 100 °C or more) | Not tested |
 | PoE page in the web interface of the switch | Tested |
 | PoE power and budget in the UniFi statistics | Tested |
 | Controller address from DHCP option 43 | Not tested |
@@ -115,6 +119,7 @@ The switch applies these settings from the controller:
 |---|---|
 | Port: link speed | 10, 100 or 1000 Mbit/s with full or half duplex. "Autonegotiate" permits all speeds. UniFi does not permit a fixed 2.5 Gbit/s. |
 | Port: spanning tree off | The port does not take part in the spanning tree. |
+| Port: operation "Mirroring" | The port gets a copy of all data that the source port receives and sends. The switch can mirror one port. |
 | Port: isolation | Isolated ports cannot send to other isolated ports. They can send to all other ports. |
 | Port: egress rate limit | The switch limits the data that it sends out of the port. The steps are 16 kbit/s. |
 | Port: storm control | A limit in packets per second for broadcast, multicast and unknown unicast. The largest limit is 1048575. Limits above 32767 are rounded down to a multiple of 64. The percentage type is not supported. |
@@ -338,6 +343,10 @@ Enter these commands in **System > Console** of the web interface.
 The **PoE** page of the web interface shows the same data and has a switch for each port.
 
 The controller does not see a PoE change that you make with these commands or with the PoE page.
+
+If a new configuration from the controller cuts the switch off from the controller, the switch
+applies the earlier configuration again after 150 seconds. `unifi status` shows how many times this
+occurred.
 
 ## Recovery
 

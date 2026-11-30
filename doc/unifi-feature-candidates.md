@@ -25,20 +25,35 @@ the function itself has to be written first.
   ready.
 - *Needs equipment*: something that is not on the bench today.
 
+## Added since this list was made
+
+These were built on 30 Nov 2026. They pass the host tests and were run in the simulator against the
+test controller. None of them is tested on a switch yet.
+
+| Feature | What was built |
+|---|---|
+| Port mirroring | `opmode=mirror` and `mirror_port` are applied with the firmware's mirror function. One session. The inform now claims `max_mirror_sessions` 1; without that the controller refuses to make a mirror port. |
+| Roll back a configuration that cuts off the controller | A new configuration is on trial until an inform gets through. After 150 s without one the earlier configuration is applied again. Flash gets the new configuration only when it is confirmed. |
+| More port counters | `rx_multicast`, `rx_broadcast`, `tx_multicast` and `tx_broadcast`, from chip counters 3, 4, 6 and 7. The drop counters stay 0: the chip counter for drops is not identified. |
+| Overheat flag | `overheating` is true when the chip is at 100 °C or more. |
+| Rejected configurations | The log names the line that was rejected. |
+
+Link aggregation: the controller answers `TooManyAggregate` when a port is put in an aggregate,
+because the inform claims no `max_aggregate_sessions`. So the setting cannot get the switch stuck.
+The agent accepts `opmode=aggregate` if it arrives anyway and does not apply it.
+
 ## Reasonable to add
 
 The firmware already has the function. The work is in the agent.
 
 | Feature | Controller | Firmware | Test | Notes |
 |---|---|---|---|---|
-| Roll back a configuration that cuts off the controller | Nothing needed | Agent only | Simulator, then free port | If no inform succeeds for some minutes after a new configuration, apply the previous one again. Protects against the one failure that needs a visit to the switch. |
-| More port counters (dropped, broadcast, multicast) | Field names found in the web interface code: `rx_dropped`, `tx_dropped`, `rx_broadcast`, `tx_broadcast`, `rx_multicast`, `tx_multicast`. Not yet sent to the controller | `stat` reads the MIB counters | Simulator for the display, free port for the values | The agent sends bytes, packets and errors only. |
 | Flow control | Seen: `switch.port.N.flowctrl`, from the global switch settings | To check: whether pause frames can be set per port | Simulator, free port | Small if the firmware can set it. |
 | Management VLAN | Seen: `switch.managementvlan`, and the agent already reads the key | Has a management VLAN | Simulator first. Risky on the switch | Listed as "Not available" in the README. The network of the management VLAN is set per device in UniFi. |
-| Static address, gateway and DNS from the controller | Seen: `netconf.N.ip`, `netconf.N.netmask`, `route.N.gateway`, `resolv.nameserver.N.ip` | `ip`, `gw`, `netmask`, `dns` | Simulator first. Risky on the switch | Today the address comes from DHCP or the startup configuration only. Combine with the rollback above. |
-| Port mirroring | Seen: `switch.port.N.opmode=mirror` and `switch.port.N.mirror_port=<source port>`. The mirror port gets no `poe` key. The agent rejects this configuration today | `mirror` | Simulator for the keys, free ports with a capture computer for the traffic | |
-| Link aggregation | Seen: `switch.port.N.opmode=aggregate` and `switch.port.N.lag=<group>` on every member. Tested with the LACP bit (`0x2000`) claimed, not without it. The agent rejects this configuration today | `lag`, `laghash`, `lacp` | Simulator for the keys. Needs equipment for traffic: a second device that does LACP on two ports | UniFi shows an aggregate as one port; the port report has to match. |
+| Static address, gateway and DNS from the controller | Seen: `netconf.N.ip`, `netconf.N.netmask`, `route.N.gateway`, `resolv.nameserver.N.ip` | `ip`, `gw`, `netmask`, `dns` | Simulator first. Risky on the switch | Today the address comes from DHCP or the startup configuration only. |
+| Link aggregation | Seen: `switch.port.N.opmode=aggregate` and `switch.port.N.lag=<group>` on every member, when the inform claims `max_aggregate_sessions` and the LACP bit (`0x2000`) | `lag`, `laghash`, `lacp` | Simulator for the keys. Needs equipment for traffic: a second device that does LACP on two ports | UniFi shows an aggregate as one port; the port report has to match. |
 | SFP+ module data | Field names found in the web interface code: `sfp_vendor`, `sfp_part`, `sfp_serial`, `sfp_rev`, `sfp_compliance`, `sfp_temperature`, `sfp_voltage`, `sfp_current`, `sfp_txpower`, `sfp_rxpower`. Not yet sent to the controller | `sfp` reads the module | Simulator for the display. Needs equipment: an SFP+ module | The SFP+ port itself is not tested with a module either. |
+| Drop counters | `rx_dropped` and `tx_dropped` are sent as 0 | The chip counter is not identified. Counter 20 moves on ports with traffic and is a candidate | Free port | |
 | Second time server, syslog level | Seen: `ntpclient.N.server`, `syslog.level` | To check | Simulator | Minor. Only the first server is used today. |
 
 ## Checked on 30 Nov 2026
@@ -58,9 +73,11 @@ These were open questions. Each was checked in the simulator against the test co
 | Local PoE changes shown in UniFi | No. The controller shows its own setting as the PoE mode, whatever the device reports. Only the delivered power and the powered state come from the device | Agent only | A local "off" shows in UniFi as "PoE on, nothing powered". The clean fix is to make the PoE switches in the console and on the web page read-only while the switch is adopted. |
 
 Port mirroring and link aggregation were first reported here as "nothing is pushed". That was
-wrong. The agent rejects a configuration it cannot apply, and the simulator only saved accepted
-ones. With every received configuration saved, both show their keys; see the first table. A
-simulated US-8-150W, which is not `MCU_BASED`, gets the same keys.
+wrong. The agent of that day rejected a configuration it could not apply, and the simulator only
+saved accepted ones. With every received configuration saved, both show their keys. A simulated
+US-8-150W, which is not `MCU_BASED`, gets the same keys. In these runs the simulator claimed
+`max_mirror_sessions` and `max_aggregate_sessions`, which the firmware did not; without them the
+controller refuses both settings.
 
 ## Where the answers come from
 

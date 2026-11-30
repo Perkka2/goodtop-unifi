@@ -22,11 +22,13 @@
 #define REC_VERSION	2
 #define PLAN_OFF	96
 #define CRC_OFF		(UF_REC_LEN - 4)
-/* Plans of older builds: before forced links and the global settings, and
- * before isolation and the rate limits. Each is the start of the current
- * layout, so the configuration is kept across a firmware update. */
+/* Plans of older builds: before forced links and the global settings,
+ * before isolation and the rate limits, and before port mirroring. Each is
+ * the start of the current layout, so the configuration is kept across a
+ * firmware update. */
 #define PLAN_LEN_1	offsetof(struct uf_plan, link)
 #define PLAN_LEN_2	offsetof(struct uf_plan, isolated)
+#define PLAN_LEN_3	offsetof(struct uf_plan, mirror_dst)
 #define SCAN_CHUNK	256
 
 UF_X struct uf_state uf_state;
@@ -142,7 +144,7 @@ uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 	uf_store_old_plan = 0;
 	if ((uf_state.flags & UF_SF_PLAN) && s_len == sizeof(uf_plan)) {
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, sizeof(uf_plan));
-	} else if ((uf_state.flags & UF_SF_PLAN) && (s_len == PLAN_LEN_1 || s_len == PLAN_LEN_2)) {
+	} else if ((uf_state.flags & UF_SF_PLAN) && (s_len == PLAN_LEN_1 || s_len == PLAN_LEN_2 || s_len == PLAN_LEN_3)) {
 		uf_plan_default();	/* for what the old plan does not have */
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, s_len);
 		uf_store_old_plan = 1;

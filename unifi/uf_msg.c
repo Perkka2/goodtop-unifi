@@ -291,6 +291,23 @@ static void macs(UF_X uint8_t i)
 	put(']');
 }
 
+/* Operation mode and the multicast and broadcast counters of a port entry.
+ * Outside port_entry() for the same reason as autoneg(). An aggregate is
+ * reported as what the port does: it switches. */
+static void more(UF_X uint8_t i)
+{
+	if (uf_live.nv != 0xff && uf_live.mirror_dst == i + 1) {
+		lit(",\"op_mode\":\"mirror\",\"mirror_port_idx\":");
+		u32(uf_live.mirror_src);
+	} else {
+		lit(",\"op_mode\":\"switch\"");
+	}
+	key("rx_multicast"); u64(uf_tele.cast[i][UF_TC_RX_MCAST]);
+	key("rx_broadcast"); u64(uf_tele.cast[i][UF_TC_RX_BCAST]);
+	key("tx_multicast"); u64(uf_tele.cast[i][UF_TC_TX_MCAST]);
+	key("tx_broadcast"); u64(uf_tele.cast[i][UF_TC_TX_BCAST]);
+}
+
 static void port_entry(UF_X uint8_t i)
 {
 	UF_X struct uf_tport * UF_X p = &uf_tele.p[i];
@@ -309,7 +326,7 @@ static void port_entry(UF_X uint8_t i)
 	key("enable"); bool_(p->enabled);
 	key("up"); bool_(p->up);
 	key("is_uplink"); bool_(uf_self.uplink == i + 1);
-	lit(",\"op_mode\":\"switch\",\"flowctrl_rx\":false,\"flowctrl_tx\":false");
+	lit(",\"flowctrl_rx\":false,\"flowctrl_tx\":false");
 #if UF_PORT_SFP
 	if (i + 1 == UF_PORT_SFP)
 		lit(",\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":[1000,2500,10000]");
@@ -393,11 +410,12 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 	/* vlan_caps 7 is what the controller assumes without switch_caps */
 	lit(",\"switch_caps\":{\"feature_caps\":");
 	u32(UF_FEATURE_CAPS);
-	lit(",\"vlan_caps\":7}");
+	lit(",\"max_mirror_sessions\":1,\"vlan_caps\":7}");
 	key("locating"); bool_(uf_tele.locating);
 	if (uf_tele.temp) {
 		lit(",\"has_temperature\":true");
 		key("general_temperature"); u32(uf_tele.temp);
+		key("overheating"); bool_(uf_tele.overheat);
 	}
 	key("state"); u32(uf_self.adopted ? 2 : 1);
 	key("adopted"); bool_(uf_self.adopted);
@@ -438,6 +456,7 @@ uint16_t uf_inform_build(UF_X uint8_t * UF_X buf, UF_X uint16_t max) UF_BANKED
 		if (i)
 			put(',');
 		port_entry(i);
+		more(i);
 		autoneg(i);
 		macs(i);
 		put('}');

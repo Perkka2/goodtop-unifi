@@ -59,6 +59,23 @@ static UF_X uint8_t a_auth;		/* response GCM tag verified */
 
 static UF_C const char build_version[] = UNIFI_VERSION;
 
+/* Trial of a new configuration: what was live before it, the version being
+ * applied, and the version that last cut off the controller */
+static UF_X struct uf_plan a_prev;
+static UF_X char a_prev_ver[UF_CFGVER_LEN];
+static UF_X char a_new_ver[UF_CFGVER_LEN];
+static UF_X char a_bad_ver[UF_CFGVER_LEN];
+static UF_X uint8_t a_bad_n, a_bad_said;
+
+static uint8_t ver_eq(UF_X const char * UF_X a, UF_X const char * UF_X b)
+{
+	while (*a && *a == *b) {
+		a++;
+		b++;
+	}
+	return *a == *b;
+}
+
 /* A version string the controller may give us: digits and dots, starting with a digit */
 static uint8_t version_ok(UF_X const char * UF_X v)
 {
@@ -151,6 +168,9 @@ static void failed(void)
 		uf_agent.backoff <<= 1;
 	if (uf_agent.backoff > UF_BACKOFF_MAX)
 		uf_agent.backoff = UF_BACKOFF_MAX;
+	/* On trial there is little time to find out that the controller is gone */
+	if (uf_agent.trial && uf_agent.backoff > UF_TRIAL_RETRY)
+		uf_agent.backoff = UF_TRIAL_RETRY;
 	schedule(uf_agent.backoff);
 }
 
@@ -253,13 +273,59 @@ static void start_inform(void)
 		uf_agent_done(UF_XR_CONNECT);
 }
 
+/* The controller answered with the configuration on trial: it stays, and goes to flash */
+static void confirm(void)
+{
+	uf_agent.trial = 0;
+	uf_memcpy((UF_X uint8_t *)uf_state.cfgversion, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
+	uf_state.flags |= UF_SF_PLAN;
+	if (!uf_store_commit())
+		uh_log("unifi: could not store the applied config", 0);
+	a_bad_n = 0;
+	a_bad_ver[0] = 0;
+	uh_log_x("unifi: config confirmed by the controller, cfgversion ", uf_self.cfgversion);
+}
+
+/* No inform got through with the configuration on trial: back to the one before */
+static void rollback(void)
+{
+	uf_agent.trial = 0;
+	uf_agent.n_rollback++;
+	if (a_bad_n && ver_eq(uf_self.cfgversion, a_bad_ver)) {
+		a_bad_n++;
+	} else {
+		uf_memcpy((UF_X uint8_t *)a_bad_ver, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
+		a_bad_n = 1;
+	}
+	a_bad_said = 0;
+	uh_log_x("unifi: no contact with the controller since config ", uf_self.cfgversion);
+	uf_memcpy((UF_X uint8_t *)&uf_plan, (UF_X uint8_t *)&a_prev, sizeof(uf_plan));
+	if (uh_apply() != UF_AE_NONE) {
+		uh_log("unifi: the earlier config could not be applied again", 0);
+		return;
+	}
+	uf_memcpy((UF_X uint8_t *)&uf_live, (UF_X uint8_t *)&uf_plan, sizeof(uf_plan));
+	uf_memcpy((UF_X uint8_t *)uf_self.cfgversion, (UF_X uint8_t *)a_prev_ver, UF_CFGVER_LEN);
+	/* Flash still has this configuration unless something else was stored
+	 * during the trial; storing it again makes sure */
+	uf_memcpy((UF_X uint8_t *)uf_state.cfgversion, (UF_X uint8_t *)a_prev_ver, UF_CFGVER_LEN);
+	if (!uf_store_commit())
+		uh_log("unifi: could not store the earlier config", 0);
+	uh_log_x("unifi: earlier config applied again, cfgversion ", uf_self.cfgversion);
+	uf_agent.backoff = 0;
+	schedule(1);
+}
+
 void uf_agent_poll(void) UF_BANKED
 {
 	if (!uf_agent.enabled || uf_agent.phase != UF_AP_IDLE)
 		return;
+	a_now = uh_uptime();
+	/* Before the address check: the new configuration may have cost the address */
+	if (uf_agent.trial && a_now - uf_agent.trial_since >= UF_TRIAL_SECS)
+		rollback();
 	if (!uh_ip(uf_self.ip))
 		return;
-	a_now = uh_uptime();
 	if (uf_agent.discovery && !adopted() && (int32_t)(a_now - uf_agent.next_disc) >= 0) {
 		uf_self.uptime = a_now;
 		uf_self.adopted = 0;
@@ -287,6 +353,8 @@ uint8_t uf_agent_forget(void) UF_BANKED
 	uf_self.adopted = 0;
 	uf_self.cfgversion[0] = 0;
 	uf_agent.applied = 0;
+	uf_agent.trial = 0;
+	a_bad_n = 0;
 	uf_agent.interval = 10;
 	uf_agent.next_disc = uh_uptime();
 	uf_agent.next_inform = uf_agent.next_disc + 1;
@@ -337,8 +405,27 @@ static void adopt(void)
 
 static void apply_system(void)
 {
-	UF_X uint8_t err, i;
+	UF_X uint8_t err, i, had;
 	UF_X const char * UF_X ver;
+
+	/* mgmt_cfg carries the real version; the top-level field can be "?"
+	 * (seen when the device reported a stale cfgversion) */
+	ver = uf_mgmt.has_cfgversion ? uf_mgmt.cfgversion : jstr(UF_JK_CFGVERSION);
+	if (ver && ver[0] == '?' && !ver[1])
+		ver = 0;
+	a_new_ver[0] = 0;
+	if (ver) {
+		for (i = 0; i < UF_CFGVER_LEN - 1 && ver[i]; i++)
+			a_new_ver[i] = ver[i];
+		a_new_ver[i] = 0;
+	}
+	if (a_bad_n >= UF_TRIAL_TRIES && a_new_ver[0] && ver_eq(a_new_ver, a_bad_ver)) {
+		uf_agent.last_cfg_err = UF_CE_ROLLED_BACK;
+		if (!a_bad_said)
+			uh_log_x("unifi: config refused, it cut off the controller before: ", a_new_ver);
+		a_bad_said = 1;
+		return;
+	}
 
 	err = uf_sys_parse(jstr(UF_JK_SYSTEM_CFG));
 	for (i = 0; i < uf_sys.n_unknown; i++)
@@ -351,8 +438,19 @@ static void apply_system(void)
 	if (err) {
 		uh_log("unifi: config rejected, error ", err);
 		uh_log("unifi: at system_cfg line ", uf_sys.err_line);
+		if (uf_sys.err_text[0])
+			uh_log_x("unifi: rejected line: ", uf_sys.err_text);
 		return;
 	}
+	/* What is live now is what a failed trial goes back to. A configuration
+	 * that arrives during a trial does not change that. */
+	had = uf_agent.applied && uf_live.nv != 0xff;
+	if (had && !uf_agent.trial) {
+		uf_memcpy((UF_X uint8_t *)&a_prev, (UF_X uint8_t *)&uf_live, sizeof(uf_plan));
+		uf_memcpy((UF_X uint8_t *)a_prev_ver, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
+	}
+	if (uf_sys.n_aggregate)
+		uh_log("unifi: link aggregation is not supported, ports that stay separate: ", uf_sys.n_aggregate);
 	err = uh_apply();
 	uf_agent.last_apply_err = err;
 	if (err) {
@@ -361,23 +459,19 @@ static void apply_system(void)
 	}
 	uf_memcpy((UF_X uint8_t *)&uf_live, (UF_X uint8_t *)&uf_plan, sizeof(uf_plan));
 	uf_agent.applied = 1;
-	/* mgmt_cfg carries the real version; the top-level field can be "?"
-	 * (seen when the device reported a stale cfgversion) */
-	ver = uf_mgmt.has_cfgversion ? uf_mgmt.cfgversion : jstr(UF_JK_CFGVERSION);
-	if (ver && ver[0] == '?' && !ver[1])
-		ver = 0;
-	uf_self.cfgversion[0] = 0;
-	if (ver) {
-		for (i = 0; i < UF_CFGVER_LEN - 1 && ver[i]; i++)
-			uf_self.cfgversion[i] = ver[i];
-		uf_self.cfgversion[i] = 0;
-	}
+	uf_memcpy((UF_X uint8_t *)uf_self.cfgversion, (UF_X uint8_t *)a_new_ver, UF_CFGVER_LEN);
 	uh_log_x("unifi: config applied, cfgversion ", uf_self.cfgversion);
-	/* Keep it for the next boot */
-	uf_memcpy((UF_X uint8_t *)uf_state.cfgversion, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
-	uf_state.flags |= UF_SF_PLAN;
-	if (!uf_store_commit())
-		uh_log("unifi: could not store the applied config", 0);
+	if (had) {
+		/* Goes to flash when the controller has answered with it */
+		uf_agent.trial = 1;
+		uf_agent.trial_since = a_now;
+	} else {
+		/* Keep it for the next boot */
+		uf_memcpy((UF_X uint8_t *)uf_state.cfgversion, (UF_X uint8_t *)uf_self.cfgversion, UF_CFGVER_LEN);
+		uf_state.flags |= UF_SF_PLAN;
+		if (!uf_store_commit())
+			uh_log("unifi: could not store the applied config", 0);
+	}
 	schedule(1);
 }
 
@@ -568,6 +662,8 @@ void uf_agent_done(UF_X uint8_t result) UF_BANKED
 		return;
 	}
 	succeeded();
+	if (uf_agent.trial)
+		confirm();
 	if (uf_resp.seen > uf_agent.max_resp)
 		uf_agent.max_resp = uf_resp.seen > 0xffff ? 0xffff : (uint16_t)uf_resp.seen;
 	if (uf_resp.oversize) {

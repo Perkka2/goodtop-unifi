@@ -16,6 +16,7 @@
 #define UF_FWVER_LEN	20	/* reported firmware version, e.g. "2.1.8.971" */
 #define UF_UNKNOWN_KEYS	4
 #define UF_UNKNOWN_LEN	24
+#define UF_ERR_TEXT_LEN	48	/* start of the line that was rejected */
 
 #define UF_VM_UNSET	0
 #define UF_VM_UNTAGGED	1
@@ -37,6 +38,11 @@
 
 #define UF_NTP_LEN	40	/* time server name, NUL terminated */
 
+/* Operation mode of a port */
+#define UF_OP_SWITCH	0
+#define UF_OP_MIRROR	1	/* monitor port: gets a copy of the traffic of mirror_port */
+#define UF_OP_AGGREGATE	2	/* member of a link aggregate; accepted, not applied */
+
 /*
  * Storm control limits, packets per second, for broadcast, multicast and
  * unknown unicast. Kept in 16 bits so the plan still fits its flash record:
@@ -57,10 +63,12 @@
 #define UF_CE_VLAN_NO_ID	4
 #define UF_CE_DUP_VID		5
 #define UF_CE_MGMT_VLAN		6	/* management VLAN other than 1 is not supported yet */
-#define UF_CE_OPMODE		7	/* port opmode other than "switch" */
+#define UF_CE_OPMODE		7	/* port opmode that is not switch, mirror or aggregate */
 #define UF_CE_PROTECT_DISABLE	8	/* would disable the uplink */
 #define UF_CE_PROTECT_VLAN	9	/* would take the management VLAN off the uplink */
 #define UF_CE_UPLINK_UNKNOWN	10
+#define UF_CE_MIRROR		11	/* mirror port without a source port, or a second one */
+#define UF_CE_ROLLED_BACK	12	/* this configuration cut off the controller before */
 
 struct uf_mgmt {
 	uint8_t has_authkey;
@@ -96,6 +104,8 @@ struct uf_sport {
 	uint8_t egress[3];	/* kbit/s, big endian, 0 = no limit */
 	uint8_t half;
 	uint16_t speed;
+	uint8_t opmode;		/* UF_OP_* */
+	uint8_t mirror_src;	/* mirror_port: the UniFi port whose traffic is copied */
 	char name[UF_NAME_LEN];
 };
 
@@ -121,8 +131,10 @@ struct uf_sys {
 	struct uf_misc m;
 	uint8_t ntp_off;
 	uint8_t syslog_has_ip;
+	uint8_t n_aggregate;	/* ports the controller put in an aggregate */
 	uint8_t err;
 	uint16_t err_line;
+	char err_text[UF_ERR_TEXT_LEN];	/* the line err_line, cut to fit */
 	uint8_t n_unknown;
 	char unknown[UF_UNKNOWN_KEYS][UF_UNKNOWN_LEN];
 	uint16_t n_switch;
@@ -147,6 +159,10 @@ struct uf_plan {
 	uf_pmask_t isolated;		/* ports that only reach ports outside this set */
 	uint8_t egress[UF_NPORTS][3];	/* kbit/s, big endian, 0 = no limit */
 	uint16_t storm[UF_NPORTS][UF_ST_N];
+	/* Port mirroring, one session: UniFi port mirror_dst gets a copy of what
+	 * UniFi port mirror_src receives and sends. 0 = no mirroring. */
+	uint8_t mirror_dst;
+	uint8_t mirror_src;
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;

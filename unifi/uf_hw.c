@@ -217,6 +217,10 @@ static uint8_t link_speed_code(void)
  * 2-4 and 5-7 are the unicast, multicast and broadcast packets in and out. */
 #define STAT_RX_OCTETS	0
 #define STAT_TX_OCTETS	1
+#define STAT_RX_MCAST	3
+#define STAT_RX_BCAST	4
+#define STAT_TX_MCAST	6
+#define STAT_TX_BCAST	7
 
 static void stat_be64(__xdata uint8_t * __xdata dst)
 {
@@ -262,6 +266,7 @@ static void tele_sys(void)
 	/* Chip temperature in 1/128 degree, signed */
 	reg_read_m(RTL837X_TM_RESULT);
 	uf_tele.temp = (sfr_data[2] & 0x80) ? 0 : (uint8_t)((sfr_data[2] << 1) | (sfr_data[3] >> 7));
+	uf_tele.overheat = uf_tele.temp >= UF_OVERHEAT_C;
 
 	uf_tele.mem_total = XRAM_SIZE;
 	uf_tele.mem_used = xseg_len() + xiseg_len();
@@ -421,6 +426,7 @@ void uh_telemetry(void) __banked
 			memset(t->tx_bytes, 0, 8);
 			memset(t->rx_bytes, 0, 8);
 			t->tx_err = t->rx_err = 0;
+			memset(uf_tele.cast[h_i], 0, sizeof(uf_tele.cast[0]));
 			continue;
 		}
 		code = link_speed_code();
@@ -454,6 +460,14 @@ void uh_telemetry(void) __banked
 		STAT_GET(STAT_COUNTER_ERR_PKTS, h_l);
 		t->tx_err = stat32(RTL837X_STAT_V_LOW);
 		t->rx_err = stat32(RTL837X_STAT_V_HIGH);
+		STAT_GET(STAT_RX_MCAST, h_l);
+		stat_be64(uf_tele.cast[h_i][UF_TC_RX_MCAST]);
+		STAT_GET(STAT_RX_BCAST, h_l);
+		stat_be64(uf_tele.cast[h_i][UF_TC_RX_BCAST]);
+		STAT_GET(STAT_TX_MCAST, h_l);
+		stat_be64(uf_tele.cast[h_i][UF_TC_TX_MCAST]);
+		STAT_GET(STAT_TX_BCAST, h_l);
+		stat_be64(uf_tele.cast[h_i][UF_TC_TX_BCAST]);
 	}
 	tele_lldp();
 	tele_macs();
@@ -791,6 +805,33 @@ static void apply_limits(void)
 	}
 }
 
+/* Port mirroring. Like the other settings: only a change reaches the
+ * hardware, and the first apply of a boot only sets what the controller has
+ * switched on. A port without hardware on either side means no mirroring. */
+static void apply_mirror(void)
+{
+	h_chg = 0;
+	if (uf_live.nv == 0xff) {
+		if (uf_plan.mirror_dst)
+			h_chg = 1;
+	} else if (uf_plan.mirror_dst != uf_live.mirror_dst || uf_plan.mirror_src != uf_live.mirror_src) {
+		h_chg = 1;
+	}
+	if (!h_chg)
+		return;
+	h_l = h_b = 0xff;
+	if (uf_plan.mirror_dst) {
+		h_l = log_port(uf_plan.mirror_dst);
+		h_b = log_port(uf_plan.mirror_src);
+	}
+	if (h_l == 0xff || h_b == 0xff) {
+		port_mirror_del();
+		return;
+	}
+	h_mem = (uint16_t)1 << h_b;
+	port_mirror_set(h_l, h_mem, h_mem);
+}
+
 uint8_t uh_apply(void) __banked
 {
 	__xdata uint8_t i;
@@ -866,6 +907,7 @@ uint8_t uh_apply(void) __banked
 	}
 	apply_misc();
 	apply_limits();
+	apply_mirror();
 #if UF_POE_PORTS && defined(POE_PRESENT)
 	/* PoE: every port is on after boot; only changes go to the controller chip */
 	for (i = 0; i < UF_POE_PORTS; i++) {
@@ -1226,6 +1268,10 @@ static void status(void)
 	itoa_short(UF_RX_SIZE);
 	print_string(", oversize: ");
 	itoa_short(uf_agent.n_oversize);
+	print_string("\n Config on trial: ");
+	print_string(uf_agent.trial ? "yes" : "no");
+	print_string(", went back to the earlier config: ");
+	itoa(uf_agent.n_rollback);
 	print_string("\n Config error: ");
 	itoa(uf_agent.last_cfg_err);
 	print_string(" apply error: ");
