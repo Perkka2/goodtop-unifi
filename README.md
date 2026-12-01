@@ -62,7 +62,7 @@ A function that is not available has one of these causes:
 | Return to the earlier configuration when a new one cuts off the controller | 🔵 Simulator only |  |
 | Static address, gateway and name servers from UniFi | 🔵 Simulator only |  |
 | Management network (management VLAN) from UniFi | 🔵 Simulator only |  |
-| Firmware update from UniFi (custom upgrade with a URL) | 🔵 Simulator only |  |
+| Firmware update from UniFi (custom upgrade with a URL) | 🟢 Tested |  |
 | Controller address from DHCP option 43 | 🔵 Simulator only | The test on the switch needs a DHCP server with option 43. |
 | Device login from the site settings of UniFi | 🔴 Not available | The firmware function is missing. The web password of the switch is a different password. |
 

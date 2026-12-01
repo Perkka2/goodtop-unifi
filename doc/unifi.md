@@ -276,9 +276,11 @@ reads them back, it clears the stored version. Thus the new image reports its ow
 the switch restarts. `unifi: firmware download failed, reason N` in the log names the cause
 (`UF_UE_*` in `uf_upg.h`).
 
-This was tested with host tests and the simulator only. `upgrade-external` from the test
+This was tested with host tests, with the simulator and on the switch. `upgrade-external` from the test
 controller made the host build of the agent download a real image from a local web server. The
-staged copy was identical.
+staged copy was identical. On 1 Dec 2026, `upgrade-external` from the UniFi Network 10.6.109 controller
+installed two images on the GT-AFGW-SWTG218ANS. The switch downloaded each image from a web server in
+the same network, restarted after approximately 2 minutes, and stayed adopted.
 
 ## Safety
 

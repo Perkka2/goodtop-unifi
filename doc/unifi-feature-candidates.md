@@ -45,7 +45,7 @@ were not checked.
 | BPDU guard and edge port | The agent applies `stp.bpdu_guard` and `stp.edge` of a port to the spanning tree of the firmware. The inform claims `stp_caps` 3. Only the host tests and the simulator tested this feature. |
 | Static address, gateway and name servers | The agent applies `netconf.1.ip` and `.netmask`, `route.1.gateway` and `resolv.nameserver.1.ip` and `.2.ip`. `netconf.1.ip=0.0.0.0` is DHCP again. These settings are part of the plan. Thus they are on trial and in the flash record of the agent. Only the host tests and the simulator tested this feature. |
 | Management VLAN | `switch.managementvlan` sets the management VLAN of the firmware. The uplink guard accepts the VLAN tagged or as the port's own VLAN. Only the host tests and the simulator tested this feature. |
-| Firmware upgrade from UniFi | A custom upgrade is `upgrade-external` with an `http://<address>` URL. The agent downloads the upgrade into the staging area of the web update. The upgrade is installed at the restart. The image must be 512 KiB. It must have the image checksum and the marker of this board and model. The host tests tested this feature. The simulator tested it with a real image from a local web server. |
+| Firmware upgrade from UniFi | A custom upgrade is `upgrade-external` with an `http://<address>` URL. The agent downloads the upgrade into the staging area of the web update. The upgrade is installed at the restart. The image must be 512 KiB. It must have the image checksum and the marker of this board and model. The host tests tested this feature. The simulator tested it with a real image from a local web server. On 1 Dec 2026 it installed two images on the GT-AFGW-SWTG218ANS from the UniFi Network 10.6.109 controller. |
 
 For link aggregation, the controller answers `TooManyAggregate` when a port is put in an aggregate.
 The cause is that the inform claims no `max_aggregate_sessions`. Thus the setting cannot make the
@@ -180,7 +180,6 @@ These functions exist. They are not fully tested on hardware.
 | Return to the earlier configuration | Simulator only | On the switch. Send a configuration that cuts off the controller, for example a static address in another network. The switch must come back after 150 s. |
 | Static address, gateway and name servers | Simulator only | On the switch. The mildest test sets the current address as the static address. |
 | Management VLAN | Simulator only | Needs a second VLAN in which the switch can connect to the controller. |
-| Firmware update from UniFi | Simulator only | On the switch. The switch and the access points start again one time. |
 | BPDU guard and edge port | Simulator only | Free port. A second switch that sends spanning tree messages shows the guard. |
 | Restart from UniFi | Simulator only | On the switch. The access points lose power for the restart. Thus do the test when a short outage is acceptable. |
 | Controller address from DHCP option 43 | Simulator only | Needs equipment. The equipment is a DHCP server where option 43 can be set, on a separate network. |
