@@ -33,93 +33,104 @@ Each function has one of these states:
 
 | State | Meaning |
 |---|---|
-| Tested | The function was used on the switch, and the result was correct. |
-| Setting tested | The setting came to the switch. The effect on the data was not measured. |
-| Simulator only | The function operates with a simulated switch and the test controller. It was not used on the switch. |
-| No equipment | The test needs equipment that was not available. |
-| Not available | The firmware does not have the function. [The list of feature candidates](doc/unifi-feature-candidates.md) gives the cause. |
+| 🟢 Tested | The function was used on the switch, and the result was correct. |
+| 🟡 Setting tested | The setting came to the switch. The effect on the data was not measured. |
+| 🔵 Simulator only | The function operates with a simulated switch and the test controller. It was not used on the switch. |
+| ⚪ No equipment | The test needs equipment that was not available. |
+| 🔴 Not available | The firmware does not have the function. The note gives the cause. |
+
+A function that is not available has one of these causes:
+
+| Cause | Meaning |
+|---|---|
+| UniFi does not support it. | The controller has no setting for this model, or it sends nothing to the switch. Work on the firmware cannot change this. |
+| The firmware function is missing. | The function must be written in the firmware first. |
+| There is no equipment for the test. | The firmware has the function. The work in the agent can start when the equipment is available. |
+| Other | The note gives the cause. |
+
+[The list of feature candidates](doc/unifi-feature-candidates.md) gives the details.
 
 ### Installation and management
 
 | Function | State | Note |
 |---|---|---|
-| Installation from the stock firmware | Tested | |
-| Adoption, and the switch stays online | Tested | |
-| Automatic detection of the uplink port | Tested | |
-| Remote syslog server from UniFi | Tested | |
-| Time server and time zone from UniFi | Tested | |
-| Return to the earlier configuration when a new one cuts off the controller | Simulator only | |
-| Static address, gateway and name servers from UniFi | Simulator only | |
-| Management network (management VLAN) from UniFi | Simulator only | |
-| Firmware update from UniFi (custom upgrade with a URL) | Simulator only | |
-| Controller address from DHCP option 43 | Simulator only | The test on the switch needs a DHCP server with option 43. |
-| Device login from the site settings of UniFi | Not available | The web password of the switch is a different password. |
+| Installation from the stock firmware | 🟢 Tested |  |
+| Adoption, and the switch stays online | 🟢 Tested |  |
+| Automatic detection of the uplink port | 🟢 Tested |  |
+| Remote syslog server from UniFi | 🟢 Tested |  |
+| Time server and time zone from UniFi | 🟢 Tested |  |
+| Return to the earlier configuration when a new one cuts off the controller | 🔵 Simulator only |  |
+| Static address, gateway and name servers from UniFi | 🔵 Simulator only |  |
+| Management network (management VLAN) from UniFi | 🔵 Simulator only |  |
+| Firmware update from UniFi (custom upgrade with a URL) | 🔵 Simulator only |  |
+| Controller address from DHCP option 43 | 🔵 Simulator only | The test on the switch needs a DHCP server with option 43. |
+| Device login from the site settings of UniFi | 🔴 Not available | The firmware function is missing. The web password of the switch is a different password. |
 
 ### Ports and VLANs
 
 | Function | State | Note |
 |---|---|---|
-| Port names from the controller | Tested | |
-| Port enable and disable from the controller | Tested | |
-| VLANs from the controller | Tested | |
-| Jumbo frames from the global switch settings | Tested | |
-| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | Setting tested | No device was connected. |
-| Port mirroring | Setting tested | No traffic was measured. |
-| Port isolation | Setting tested | No traffic was measured. |
-| Egress rate limit for a port | Setting tested | No traffic was measured. |
-| Storm control for a port | Setting tested | No traffic was measured. |
-| SFP+ port with a module | No equipment | |
-| Flow control | Not available | |
-| Link aggregation | Not available | The switch accepts the setting. The ports stay separate. |
-| Port security | Not available | |
-| IGMP snooping from UniFi | Not available | `igmp on` in the console of the switch operates. |
-| 802.1X, DHCP guarding, QoS | Not available | |
+| Port names from the controller | 🟢 Tested |  |
+| Port enable and disable from the controller | 🟢 Tested |  |
+| VLANs from the controller | 🟢 Tested |  |
+| Jumbo frames from the global switch settings | 🟢 Tested |  |
+| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | 🟡 Setting tested | No device was connected. |
+| Port mirroring | 🟡 Setting tested | No traffic was measured. |
+| Port isolation | 🟡 Setting tested | No traffic was measured. |
+| Egress rate limit for a port | 🟡 Setting tested | No traffic was measured. |
+| Storm control for a port | 🟡 Setting tested | No traffic was measured. |
+| SFP+ port with a module | ⚪ No equipment |  |
+| Flow control | 🔴 Not available | The firmware function is missing. |
+| Link aggregation | 🔴 Not available | There is no equipment for the test. The switch accepts the setting. The ports stay separate. |
+| Port security | 🔴 Not available | The firmware function is missing. |
+| IGMP snooping from UniFi | 🔴 Not available | UniFi does not support it. `igmp on` in the console of the switch operates. |
+| 802.1X, DHCP guarding, QoS | 🔴 Not available | The firmware function is missing. |
 
 ### Spanning tree
 
 | Function | State | Note |
 |---|---|---|
-| RSTP on | Tested | |
-| STP, spanning tree off, priority, and off for one port | Simulator only | |
-| BPDU guard and edge port for a port | Simulator only | |
-| Root guard | Not available | UniFi has no setting for it. The console of the switch has it. |
-| Loop detection | Not available | |
+| RSTP on | 🟢 Tested |  |
+| STP, spanning tree off, priority, and off for one port | 🔵 Simulator only |  |
+| BPDU guard and edge port for a port | 🔵 Simulator only |  |
+| Root guard | 🔴 Not available | UniFi does not support it. The console of the switch has root guard. |
+| Loop detection | 🔴 Not available | The firmware function is missing. |
 
 ### PoE
 
 | Function | State | Note |
 |---|---|---|
-| PoE power on ports 1 to 8 | Tested | |
-| PoE on and off from UniFi | Tested | |
-| PoE power cycle of a port from UniFi | Tested | |
-| PoE status, voltage, current and power in UniFi | Tested | |
-| PoE power and budget in the UniFi statistics | Tested | |
-| PoE page in the web interface of the switch | Tested | |
-| A PoE change in the console or on the PoE page shows in UniFi | Not available | UniFi shows its own setting. |
+| PoE power on ports 1 to 8 | 🟢 Tested |  |
+| PoE on and off from UniFi | 🟢 Tested |  |
+| PoE power cycle of a port from UniFi | 🟢 Tested |  |
+| PoE status, voltage, current and power in UniFi | 🟢 Tested |  |
+| PoE power and budget in the UniFi statistics | 🟢 Tested |  |
+| PoE page in the web interface of the switch | 🟢 Tested |  |
+| A PoE change in the console or on the PoE page shows in UniFi | 🔴 Not available | UniFi does not support it. UniFi shows its own setting. |
 
 ### Data that UniFi shows
 
 | Function | State | Note |
 |---|---|---|
-| Link state, speed and packet counters for each port | Tested | |
-| Byte counters for each port (traffic in UniFi) | Tested | |
-| Broadcast and multicast counters for each port | Tested | |
-| Client lists for each port | Tested | |
-| LLDP neighbours and topology in UniFi | Tested | Needs `lldp on`. |
-| Processor load and memory use | Tested | |
-| Temperature | Tested | |
-| Overheating flag (chip at 100 °C or more) | Tested | The flag arrives. It was not tested at 100 °C. |
-| Counters for dropped packets | Not available | UniFi shows 0. |
-| Data of the SFP+ module | Not available | |
-| Events and alerts in the UniFi log | Not available | |
+| Link state, speed and packet counters for each port | 🟢 Tested |  |
+| Byte counters for each port (traffic in UniFi) | 🟢 Tested |  |
+| Broadcast and multicast counters for each port | 🟢 Tested |  |
+| Client lists for each port | 🟢 Tested |  |
+| LLDP neighbours and topology in UniFi | 🟢 Tested | Needs `lldp on`. |
+| Processor load and memory use | 🟢 Tested |  |
+| Temperature | 🟢 Tested |  |
+| Overheating flag (chip at 100 °C or more) | 🟢 Tested | The flag arrives. It was not tested at 100 °C. |
+| Counters for dropped packets | 🔴 Not available | The chip counter is not identified. UniFi shows 0. |
+| Data of the SFP+ module | 🔴 Not available | There is no equipment for the test. |
+| Events and alerts in the UniFi log | 🔴 Not available | The cause of a log entry in UniFi is not known. |
 
 ### Commands from UniFi
 
 | Function | State | Note |
 |---|---|---|
-| Locate (the LEDs flash) | Tested | |
-| Restart | Simulator only | |
-| Cable test | Not available | `port <n> cabletest` in the console of the switch operates. |
+| Locate (the LEDs flash) | 🟢 Tested |  |
+| Restart | 🔵 Simulator only |  |
+| Cable test | 🔴 Not available | UniFi does not support it. `port <n> cabletest` in the console of the switch operates. |
 
 ## The hardware
 
