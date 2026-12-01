@@ -180,6 +180,8 @@ These functions exist. They are not fully tested on hardware.
 | Return to the earlier configuration | Simulator only | On the switch. Send a configuration that cuts off the controller, for example a static address in another network. The switch must come back after 150 s. |
 | Static address, gateway and name servers | Simulator only | On the switch. The mildest test sets the current address as the static address. |
 | Management VLAN | Simulator only | Needs a second VLAN in which the switch can connect to the controller. |
+| The second PoE image, for an RTL8238B | Build only | Needs a switch with an RTL8238B, for example a keepLiNK KP-9000-9XHPML-X with the PoE board StandardPOE8-V1.0. The last line of `poe show` must give `image 21164 bytes loaded`. |
+| The builds for the keepLiNK KP-9000-9XHPML-X | Build only | Needs that switch. Examine the adoption, the sequence of the ports and the PoE commands for each port. |
 | BPDU guard and edge port | Simulator only | Free port. A second switch that sends spanning tree messages shows the guard. |
 | Restart from UniFi | Simulator only | On the switch. The access points lose power for the restart. Thus do the test when a short outage is acceptable. |
 | Controller address from DHCP option 43 | Simulator only | Needs equipment. The equipment is a DHCP server where option 43 can be set, on a separate network. |

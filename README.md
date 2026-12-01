@@ -106,6 +106,8 @@ A function that is not available has one of these causes:
 | PoE status, voltage, current and power in UniFi | 🟢 Tested |  |
 | PoE power and budget in the UniFi statistics | 🟢 Tested |  |
 | PoE page in the web interface of the switch | 🟢 Tested |  |
+| Selection of the image that the PoE controller wants | 🟢 Tested | The switch has an RTL8238C. It gets the image of 8028 bytes. |
+| The second image, for an RTL8238B | ⚪ No equipment | On the switch, the firmware finds this image in the flash memory and its checksum is correct. No RTL8238B was available to receive it. |
 | A PoE change in the console or on the PoE page shows in UniFi | 🔴 Not available | UniFi does not support it. UniFi shows its own setting. |
 
 ### Data that UniFi shows
@@ -268,20 +270,27 @@ The build takes the image from a file of the stock firmware. You can use one of 
 - Your backup of the flash memory.
 
 The version of the stock firmware and the name of the vendor are not important.
-The image for the PoE controller is the same in all the files that were examined.
-Only the image must be correct:
+The files of the stock firmware contain two images, one for each PoE controller of this family.
+The two images are the same in all the files that were examined.
+Only the images must be correct:
 
-| Item | Data |
-|---|---|
-| PoE controller | RTL8238C |
-| Size of the image | 8028 bytes |
-| SHA-256 of the image | `401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b` |
+| PoE controller | Size of the image | SHA-256 of the image |
+|---|---|---|
+| RTL8238C | 8028 bytes | `401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b` |
+| RTL8238B | 21164 bytes | `95d687e2a03d2d916a72319385eea67f030022df9b374059b12e7042b58cc5c1` |
 
-The files of the stock firmware also contain an image for the RTL8238B. This switch does not use that image.
+The build puts the two images into the firmware. At each start, the PoE controller tells the firmware
+which image it wants. The stock firmware makes the selection in the same way.
+The GT-AFGW-SWTG218ANS has an RTL8238C. Some other switches have an RTL8238C or an RTL8238B in units
+of the same model. Refer to "Other switches with PoE".
 
-The build finds the image in the file. It examines the checksum in the image and shows the SHA-256.
-If the file has no image, the build stops.
-If the SHA-256 is different, the build shows a warning. Then the image was not tested with this firmware.
+The build finds the images in the file. It examines the checksum in each image and shows the SHA-256.
+If the file does not have the two images, the build stops.
+If a SHA-256 is different, the build shows a warning. Then that image was not tested with this firmware.
+
+The image for the RTL8238C is in a code bank. The image for the RTL8238B is too large for a code bank.
+It is in the data area of the flash memory, at `0x069000`. The firmware examines its checksum before
+it sends the image to the PoE controller.
 
 ### Update files from the vendors
 
@@ -302,6 +311,37 @@ After a start, PoE is on for all eight ports.
 The switch reports a total PoE power to the controller. This value is only for the display in UniFi.
 The PoE controller of the switch sets the real limit.
 The controller can set PoE to off for each port.
+
+### Other switches with PoE
+
+The firmware can be built for the keepLiNK KP-9000-9XHPML-X, with the board 2M-PCB51-ML-V1.1 or
+2M-PCB51-ML-V1.2. This switch has 8 PoE ports and 1 SFP+ port, as the GT-AFGW-SWTG218ANS.
+This build was not run on a switch. Only the build was tested.
+
+| Board | `MACHINE` |
+|---|---|
+| 2M-PCB51-ML-V1.1 | `KEEPLINK_KP_9000_9XHPML_X_V1_1` |
+| 2M-PCB51-ML-V1.2 | `KEEPLINK_KP_9000_9XHPML_X` |
+
+The startup configuration for the build is `unifi/release/kp-9000-9xhpml-x.txt`.
+Use an update file for this switch from keepLiNK as the file of the stock firmware.
+`KP-9000-9XHPML-X-AC_V100.9.5.bin` has the two images of the table above.
+
+The switch has a small PoE board. There are two types of this board:
+
+| PoE board | PoE controller | Image that the controller wants |
+|---|---|---|
+| StandardPOE8-SKY-V1.3 | RTL8238C | 8028 bytes |
+| StandardPOE8-V1.0 | RTL8238B | 21164 bytes |
+
+The last line of the command `poe show` gives the selection, for example
+`Chip: type 0x39, 0xe8=0x01, image 21164 bytes loaded, second image in flash ok`.
+`poe show` does not change the PoE power. Thus you can use it through an access point that the
+switch supplies with power. `poe load` stops the PoE power for a short time, and then you do not get its answer.
+
+The table of the PoE ports for this switch is from the RTLPlayground work for the same switch.
+If the table is not correct for a unit, all the ports continue to supply power.
+But a PoE command for one port then changes a different port, and the power data is on the incorrect ports.
 
 ## Tools and parts
 
@@ -538,29 +578,30 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | Address | Size | Contents | In use |
 |---|---|---|---|
 | `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
-| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 202 KB |
-| `0x040000` | 188 KB | The files of the web interface, compressed | 64 KB |
+| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 203 KB |
+| `0x040000` | 164 KB | The files of the web interface, compressed | 64 KB |
+| `0x069000` | 24 KB | The image for the RTL8238B PoE controller | 21 KB |
 | `0x06F000` | 4 KB | The startup configuration from the build | |
 | `0x070000` | 4 KB | The startup configuration that you save | |
 | `0x071000` | 60 KB | Not used. The last two bytes are the checksum of the image. | |
 | `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
 | `0x100000` | 1 MB | The firmware does not use this area, with two exceptions. The UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`. The top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
 
-Thus the code can have 256 KB. It has 214 KB. The free 42 KB are in six parts. The first
+Thus the code can have 256 KB. It has 215 KB. The free 41 KB are in six parts. The first
 area has 4 KB free. Each code bank has between 3 KB and 12 KB free.
 
 ### Code and RAM
 
 | | RTLPlayground | This firmware without the UniFi agent | This firmware |
 |---|---|---|---|
-| Code | 140 KB | 155 KB | 214 KB |
-| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 37.9 KB |
+| Code | 140 KB | 156 KB | 215 KB |
+| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 38.0 KB |
 | Internal RAM, of the 128 bytes with direct access | 111 bytes | 116 bytes | 121 bytes |
 | Bytes for the stack | 145 | 140 | 135 |
 
-The UniFi agent uses 59 KB of code, 20.6 KB of external RAM and 5 bytes of internal RAM. The PoE
+The UniFi agent uses 59 KB of code, 20.7 KB of external RAM and 5 bytes of internal RAM. The PoE
 driver with the image for the PoE controller, and the other additions, also use memory. They use
-15 KB of code, 0.9 KB of external RAM and 5 bytes of internal RAM.
+16 KB of code, 0.9 KB of external RAM and 5 bytes of internal RAM.
 
 The internal RAM is the limit. It has 7 bytes free. The agent keeps its variables in external RAM. Its
 5 bytes are flags and temporary values that the compiler puts in internal RAM. When a function is
@@ -621,7 +662,10 @@ They examine three port layouts: 5 ports, 10 ports, and 10 ports with PoE.
   firmware and the support for this PCB.
 - RTLPlayground pull request 712 by HL Yi (hlyi): the PoE infrastructure and the tool that takes
   the PoE image from the stock firmware.
-- RTLPlayground commit 966db0d by themmm: the RTL8238C PoE driver.
+- RTLPlayground commit 966db0d by themmm: the RTL8238C PoE driver and the table of the PoE ports
+  of the keepLiNK KP-9000-9XHPML-X.
+- scow92, in RTLPlayground pull request 712: the selection of the second PoE image by register
+  `0xe8`, found and tested on two units of the keepLiNK KP-9000-9XHPML-X.
 - [unifi-stubd](https://github.com/konstruktor1/unifi-stubd) (AGPL-3.0): the protocol reference
   of HoraFlex. The firmware contains no unifi-stubd code.
 

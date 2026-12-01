@@ -34,6 +34,10 @@
  * what is left of the vendor image, or when the checksum does not match,
  * rather than guessing which match is meant.
  *
+ * With -r the tool writes the container itself, not a C array. The build puts
+ * that file into the data part of the flash image, for an image that has no
+ * room in a code bank (see poe/rtl8238c.c).
+ *
  * The output is generated vendor firmware: it stays in the build tree (see
  * .gitignore) and must not be committed.
  */
@@ -75,8 +79,9 @@ struct container {
 static const struct image images[] = {
 	{ "RTL8238C", { 0x00, 0x00, 0x39, 0x82, 0x0b, 0x00 }, "load 8238C pse image",
 	  "401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b" },
-	/* No driver in poe/ yet: a build never asks for this one. It is here
-	 * so that the image can be taken out of a vendor file by hand. */
+	/* The vendor firmware's other image: it sends this one when register
+	 * 0xe8 of the chip does not read 2. The RTL8238C driver does the same
+	 * and takes it with -r (see poe/rtl8238c.c). */
 	{ "RTL8238B", { 0x00, 0x00, 0x39, 0x82, 0x0f, 0x00 }, "load 8238B pse image",
 	  "95d687e2a03d2d916a72319385eea67f030022df9b374059b12e7042b58cc5c1" },
 };
@@ -85,6 +90,7 @@ struct arguments {
 	const char *input;
 	const char *chip;
 	const char *output;
+	int raw;	/* write the container, not a C array */
 };
 
 static char doc[] =
@@ -98,9 +104,11 @@ static struct argp_option options[] = {
 	  .doc = "PSE chip: RTL8238C (named by MACHINE_POE_CHIP) or RTL8238B" },
 	{ .name = "output", .key = 'o', .arg = "FILE",
 	  .doc = "Write the generated C source here" },
+	{ .name = "raw",    .key = 'r',
+	  .doc = "Write the image itself to the output file, not a C array" },
 	{ 0 }
 };
-const char *argp_program_version = "poe_extract 0.3";
+const char *argp_program_version = "poe_extract 0.4";
 
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state)
@@ -116,6 +124,9 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
 		break;
 	case 'o':
 		arguments->output = arg;
+		break;
+	case 'r':
+		arguments->raw = 1;
 		break;
 	default:
 		return ARGP_ERR_UNKNOWN;
@@ -355,6 +366,35 @@ static int write_c(const char *path, const char *input, const struct image *img,
 }
 
 
+/* The container as it is, for the data part of the flash image */
+static int write_raw(const char *path, const uint8_t *image, uint32_t len)
+{
+	char tmp[4096];
+	FILE *out;
+
+	if (snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp)) {
+		fprintf(stderr, "%s: path too long\n", path);
+		return 1;
+	}
+	out = fopen(tmp, "wb");
+	if (!out) {
+		perror(tmp);
+		return 1;
+	}
+	if (fwrite(image, 1, len, out) != len || fclose(out)) {
+		perror(tmp);
+		remove(tmp);
+		return 1;
+	}
+	if (rename(tmp, path)) {
+		perror(path);
+		remove(tmp);
+		return 1;
+	}
+	return 0;
+}
+
+
 /* SHA-256 (FIPS 180-4) of len bytes, as 64 lower-case hex digits */
 static void sha256_hex(const uint8_t *p, size_t len, char out[65])
 {
@@ -427,7 +467,7 @@ int main(int argc, char **argv)
 	argp_parse(&argp, argc, argv, 0, &index, &arguments);
 
 	if (!arguments.input || !arguments.chip || !arguments.output) {
-		fprintf(stderr, "usage: %s -i <vendor image> -c <chip> -o <output.c>\n",
+		fprintf(stderr, "usage: %s -i <vendor image> -c <chip> -o <output> [-r]\n",
 			argv[0]);
 		return 2;
 	}
@@ -462,7 +502,10 @@ int main(int argc, char **argv)
 		       "The image has a correct checksum, but it was not tried with this firmware.\n",
 		       sha, img->chip, img->known_sha256);
 
-	ret = write_c(arguments.output, arguments.input, img, offset, data, &ctr);
+	if (arguments.raw)
+		ret = write_raw(arguments.output, data + offset, ctr.size);
+	else
+		ret = write_c(arguments.output, arguments.input, img, offset, data, &ctr);
 	free(data);
 	return ret;
 }

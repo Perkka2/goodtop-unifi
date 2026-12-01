@@ -7,6 +7,18 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.6.0 - 2026-12-01
+
+- PoE controllers that want the second image of the stock firmware (RTL8238B) get that image. Before,
+  the PoE ports of such a unit had no power. The build takes the two images from the file of the stock
+  firmware. The second image is in the data area of the flash memory at `0x069000`.
+- The last line of `poe show` gives the answer of the PoE controller, the image that it got and the
+  state of the second image in the flash memory.
+- On the GT-AFGW-SWTG218ANS (RTL8238C), the selection gives the image of 8028 bytes as before, and the
+  firmware finds the second image in the flash memory. No RTL8238B was available to receive the second image.
+- The firmware can be built for the keepLiNK KP-9000-9XHPML-X (2M-PCB51-ML-V1.1 and
+  2M-PCB51-ML-V1.2) with PoE and as USWED37. These builds were not run on a switch.
+
 ## 1.5.1 - 2026-12-01 (`a745a7c`)
 
 - A return to the earlier configuration puts back the address, the name servers and the
