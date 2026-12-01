@@ -262,8 +262,40 @@ The stock firmware sends a firmware image to the PoE controller at each start.
 This firmware does the same. Without the image, the PoE ports supply no power.
 
 The image is the property of the manufacturer. This repository does not contain the image.
-The build takes the image from your backup of the flash memory.
-Thus you must make the backup before you build the firmware.
+The build takes the image from a file of the stock firmware. You can use one of these files:
+
+- An update file for this switch from the vendor. This is the easy method.
+- Your backup of the flash memory.
+
+The version of the stock firmware and the name of the vendor are not important.
+The image for the PoE controller is the same in all the files that were examined.
+Only the image must be correct:
+
+| Item | Data |
+|---|---|
+| PoE controller | RTL8238C |
+| Size of the image | 8028 bytes |
+| SHA-256 of the image | `401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b` |
+
+The files of the stock firmware also contain an image for the RTL8238B. This switch does not use that image.
+
+The build finds the image in the file. It examines the checksum in the image and shows the SHA-256.
+If the file has no image, the build stops.
+If the SHA-256 is different, the build shows a warning. Then the image was not tested with this firmware.
+
+### Update files from the vendors
+
+Goodtop and Horaco sell this switch. Horaco uses the name ZX-AFGW-SWTG218ANS.
+These pages have the update files:
+
+- [Firmware and manuals for Horaco products](https://www.horaconetworks.com/pages/firmware-and-manuals-for-horaco-products)
+- [Firmware and manual for GoodTop products](https://www.goodtop-tech.com/pages/firmware-and-manual-for-goodtop-products)
+
+On 1 December 2026, this link gave the Horaco file for V200.1.30:
+<https://img.staticdj.com/cc75c23a4e47582350088f1be857604f.zip>.
+The archive contains `24368_HRRF_V200.1.30_ZX-AFGW-SWTG218ANS_0302.bin`.
+
+Use an update file only for the build. Do not install it on a switch that has this firmware.
 
 After a start, PoE is on for all eight ports.
 
@@ -305,10 +337,12 @@ Then try again.
 
 ### 2. Build the firmware
 
-1. Copy the backup into the repository:
+1. Copy a file of the stock firmware into the repository. The build takes the image for the
+   PoE controller from this file. The file can be an update file from the vendor or the backup
+   (refer to [PoE](#poe)):
 
    ```
-   cp stock-1.bin stock_fw/GOODTOP_GT_AFGW_SWTG218ANS.bin
+   cp <file of the stock firmware> stock_fw/GOODTOP_GT_AFGW_SWTG218ANS.bin
    ```
 
 2. Build the Docker image:
@@ -344,7 +378,7 @@ Then try again.
 
 The first build compiles the SDCC compiler. This takes some minutes.
 
-The build stops if the backup file is not in `stock_fw/`.
+The build stops if the file is not in `stock_fw/`.
 
 ### 3. Install the first firmware
 
