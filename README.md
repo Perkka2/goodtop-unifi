@@ -493,6 +493,27 @@ None of these changes is made. The savings are estimates.
 These changes are all in the UniFi agent. They do not change a build without the agent, and they
 do not add write operations to the flash memory.
 
+## Versions
+
+A UniFi build has the name goodtop-unifi and a version of its own, for example `v1.5.1-a745a7c`:
+the version and the commit. The web interface and the `version` command show it.
+[CHANGELOG-goodtop-unifi.md](CHANGELOG-goodtop-unifi.md) lists the changes of each version.
+
+The commit messages follow Conventional Commits, and the type of the commit gives the version:
+
+| Type of commit | Version |
+|---|---|
+| `feat` | The second number increases, the third becomes 0. |
+| `fix`, `perf` | The third number increases. |
+| A change that is not compatible (`!` or `BREAKING CHANGE`) | The first number increases. |
+| `docs`, `test`, `build`, `chore`, `refactor`, and a merge of RTLPlayground | No change. |
+
+A commit that changes the version sets `GT_VERSION` in the `Makefile` and adds its entry to the
+change log, in the same commit.
+
+This version is not the version that UniFi shows. UniFi shows `UNIFI_VERSION` from the build,
+which must look like a version of the real UniFi switch.
+
 ## Tests
 
 ```

@@ -200,7 +200,9 @@ VERSION_EXTENSION = v$(VERSION)-$(GIT_VERSION)
 VERSION_NAME = $(VERSION_EXTENSION)
 # A UniFi build is goodtop-unifi with a version of its own. The web interface
 # and the "version" command show the name, the board and that version.
-GT_VERSION = 1.0.0
+# The version follows the commits, see "Versions" in README.md: a commit that
+# changes it also adds its entry to CHANGELOG-goodtop-unifi.md.
+GT_VERSION = 1.5.1
 ifneq ($(UNIFI_MODEL),)
 	VERSION_EXTENSION = v$(GT_VERSION)-$(GIT_VERSION)
 	VERSION_NAME = goodtop-unifi $(MACHINE_PCB_NAME) $(VERSION_EXTENSION)
