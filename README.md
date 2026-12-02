@@ -640,6 +640,10 @@ The commit messages follow Conventional Commits. The type of the commit gives th
 | A change that is not compatible (`!` or `BREAKING CHANGE`) | The first number increases. |
 | `docs`, `test`, `build`, `chore`, `refactor`, and a merge of RTLPlayground | The version does not change. |
 
+A commit that only adds a switch or a board is a `build` commit. The firmware gets no new function,
+thus the version does not change. If the new board needs new code in the firmware, for example a
+driver, that code is a `feat` commit.
+
 A commit that changes the version sets `GT_VERSION` in the `Makefile` and adds its entry to the
 change log, in the same commit.
 
