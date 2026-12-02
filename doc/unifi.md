@@ -64,6 +64,39 @@ In the ten-port shapes:
   link state, speed and counters. The SFP+ port has no copper PHY, thus the disable setting has no
   effect.
 
+### Boards that name a model
+
+These boards name a model, thus `make MACHINE=<name> UNIFI=1` builds the agent for them.
+"Tested" means that the agent was used on the switch. "Build only" means that the firmware builds
+and that it was not run on the switch.
+
+| Model | Board (PCB source) | `MACHINE` | State |
+|---|---|---|---|
+| `USWED37` | `PCB_AFGW_SWTG218ANS_V2_0_2_23308__POE` | `GOODTOP_GT_AFGW_SWTG218ANS`, `REALHD_PSW8_25MG` | Tested on the Goodtop switch |
+| `USWED37` | `2M_PCB51_ML_V1_1__POE`, `2M_PCB51_ML_V1_2__POE` | `KEEPLINK_KP_9000_9XHPML_X_V1_1`, `KEEPLINK_KP_9000_9XHPML_X` | Build only |
+| `USWED36` | `PCB_SWTG018AS_A_V2_0_1_19649` | `GOODTOP_GT_ST018M`, `HORACO_HC_SWTG218AS`, `HORACO_HC_SWTGW218AS_V2_0_1_19649`, `MOKERLINK_2G08110GSN`, `AMPCOM_WAM902_SWTG018AS`, `SWTG018AS_A_V2_0` | Build only |
+| `USWED36` | `PCB_SWTG118AS_V2_0_16029`, `PCB_SWTG118AS_V2_1_17462` | `HORACO_HC_SWTGW218AS_V2_0_16029`, `MOKERLINK_ZX_SWTGW218AS`, `HORACO_ZX_SWTGW218AS`, `XIKESTOR_SKS3200M_8GPY1XF` | Build only |
+| `USWED36` | `PCB_SWTG118AS_V1_0_11430` | `DOTX_DX_1009N` | Build only |
+| `USWED36` | `PCB_SWTG018AS_V2_1_0_19030` | `XIKESTOR_SKS3200_8E1X` | Build only |
+| `USWED36` | `2M_PCB23_V2_0`, `2M_PCB23_V2_2`, `2M_PCB23_V3_1`, `2M_PCB23_V3_2` | `KEEPLINK_KP_9000_9XH_X`, `KEEPLINK_KP_9000_9XHML_X_V2_2`, `KEEPLINK_KP_9000_9XHML_X_V3_1`, `KEEPLINK_KP_9000_9XHML_X_V3_2` | Build only |
+| `USWED36` | `PB_2132` | `GOALAKE_IG108` | Build only |
+| `USWED36` | `PCB_K0801W_V2_0` | `HISOURCE_HI_K0801WS` | Build only |
+| `USWED36` | `FG_8GT_1SX` | `RUIYING_RY_8GT_1SX` | Build only |
+| `USWED36` | `S25G1109FP_V1_3` | `SIRIVISION_SR_S25G2109F` | Build only |
+| `USWED36` | `2G5F_20G_V1_01` | `LIANGUO_HYWS_SGT0108S` | Build only |
+| `USWED35` | `PCB_SWTG024AS_A_V2_0_1_19650__1S1C` | `SWTG024AS_A_V2_0_1_5C_1SFP`, `HONGYAVISION_LG_SG5T1__WEB_` | Tested on the Horaco HC-SWTGW215AS |
+| `USWED35` | `PCB_SWTG024AS_V2_1_0_19023__1S1C` | `SODOLA_SL902_SWTGW215AS` | Build only |
+| `USWED35` | `PCB_SWTG115AS_V2_0_16030`, `PCB_SWTG115AS_V2_1_17443` | `LIANGUO_ZX_SWTGW215AS`, `SODOLA_SL_SWTGW215AS_D` | Build only |
+| `USWED35` | `2M_PCB38_V1_1` | `KEEPLINK_KP_9000_6XH_X` | Build only |
+| `USWED35` | `PCB_K0501W_V2_0` | `DAVUAZ_DA_K6501W` | Build only |
+| `USWED35` | `PCB_SL310S_4T1T1X_V1_0_1_24107` | `HORACO_ZX310S_4T2XH` | Build only |
+| `USWED35` | `PCB_SWTG024AS_V2_0_16895` | `SWTG024AS_V2_0` | Build only |
+
+The agent keeps its data at `0x180000` in the flash memory. Thus the switch must have a flash memory of
+2 MB or more. This was not examined for the boards with the state "Build only".
+
+Boards with 4 copper ports and 2 SFP+ ports name no model. No port shape of the agent fits them.
+
 The port masks, the stored record and the transmit buffer become larger with the port count.
 The five-port build does not change.
 
