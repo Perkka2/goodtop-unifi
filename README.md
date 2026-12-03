@@ -62,11 +62,11 @@ A function that is not available has one of these causes:
 | Return to the earlier configuration when a new one cuts off the controller | 🟢 Tested | UniFi disabled the port of the controller. After 150 seconds the switch went back. The second time it also went back, and then it refused that configuration. |
 | Refusal of a setting that disables the protected port | 🟢 Tested |  |
 | A new address of the controller for an adopted switch (`unifi controller`) | 🟢 Tested |  |
-| The adopted switch finds a controller that has a new address | 🟢 Tested | The switch found the controller through the address that tried SSH, and in a second test through the name `unifi`. DHCP option 43 and the gateway were not used in the tests. |
-| Static address, gateway and name servers from UniFi | 🔵 Simulator only |  |
+| The adopted switch finds a controller that has a new address | 🟢 Tested | Three sources were each used in a test: the address that tried SSH, the name `unifi` and DHCP option 43. The gateway was not used. |
+| Static address, gateway and name servers from UniFi | 🟢 Tested | The static address was the address that the switch had. Then DHCP again. |
 | Management network (management VLAN) from UniFi | 🔵 Simulator only |  |
 | Firmware update from UniFi (custom upgrade with a URL) | 🟢 Tested |  |
-| Controller address from DHCP option 43 | 🔵 Simulator only | The test on the switch needs a DHCP server with option 43. |
+| Controller address from DHCP option 43 | 🟢 Tested | A UniFi gateway gave the option. The adopted switch used it to find its controller. The adoption of a new switch through the option was tested with the simulated switch only. |
 | Device login from the site settings of UniFi | 🔴 Not available | The firmware function is missing. The web password of the switch is a different password. |
 
 ### Ports and VLANs
@@ -77,11 +77,11 @@ A function that is not available has one of these causes:
 | Port enable and disable from the controller | 🟢 Tested |  |
 | VLANs from the controller | 🟢 Tested |  |
 | Jumbo frames from the global switch settings | 🟢 Tested |  |
-| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | 🟡 Setting tested | No device was connected. |
+| Fixed speed and duplex for a port (10, 100 or 1000 Mbit/s) | 🟢 Tested | 100 Mbit/s full duplex with a computer: the link had 100 Mbit/s, the data rate was 82 Mbit/s, no packet was lost. 10 Mbit/s was not tested. |
 | Port mirroring | 🟡 Setting tested | No traffic was measured. |
-| Port isolation | 🟡 Setting tested | No traffic was measured. |
-| Egress rate limit for a port | 🟡 Setting tested | No traffic was measured. |
-| Storm control for a port | 🟡 Setting tested | No traffic was measured. |
+| Port isolation | 🟢 Tested | Two isolated ports: no traffic between them. Traffic to the other ports continued. |
+| Egress rate limit for a port | 🟢 Tested | With a limit of 4000 kbit/s, the data rate went from 230 Mbit/s to 3.8 Mbit/s. |
+| Storm control for a port | 🟢 Tested | Broadcast only. With a limit of 100 packets each second, the switch sent on 520 of 8000 broadcast packets in 4 seconds. Without the limit, it sent on all. |
 | SFP+ port with a module | ⚪ No equipment | The switch finds a module and reads its data. A link needs a second module and a fibre. |
 | Flow control | 🔴 Not available | The firmware function is missing. |
 | Link aggregation | 🔴 Not available | There is no equipment for the test. The switch accepts the setting. The ports stay separate. |
@@ -94,8 +94,9 @@ A function that is not available has one of these causes:
 | Function | State | Note |
 |---|---|---|
 | RSTP on | 🟢 Tested |  |
-| STP, spanning tree off, priority, and off for one port | 🔵 Simulator only |  |
-| BPDU guard and edge port for a port | 🔵 Simulator only |  |
+| Spanning tree off for one port | 🟡 Setting tested | The port flag in the switch was correct. No second switch was connected. |
+| STP, spanning tree off, and priority for the switch | 🔵 Simulator only | The switch is the root bridge of the network. Thus this was not changed on the network. |
+| BPDU guard and edge port for a port | 🟡 Setting tested | The port flags in the switch were correct. No second switch was connected. |
 | Root guard | 🔴 Not available | UniFi does not support it. The console of the switch has root guard. |
 | Loop detection | 🔴 Not available | The firmware function is missing. |
 
@@ -135,7 +136,7 @@ A function that is not available has one of these causes:
 | Function | State | Note |
 |---|---|---|
 | Locate (the LEDs flash) | 🟢 Tested |  |
-| Restart | 🔵 Simulator only |  |
+| Restart | 🟢 Tested | The switch was back after 100 seconds, adopted, with the same configuration and the stored address of the controller. The PoE ports have no power during the restart. |
 | Cable test | 🔴 Not available | UniFi does not support it. `port <n> cabletest` in the console of the switch operates. |
 
 ## The hardware
