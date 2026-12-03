@@ -370,6 +370,18 @@ void uf_agent_poll(void) UF_BANKED
 		start_inform();
 }
 
+uint8_t uf_agent_ctrl(UF_X const uint8_t * UF_X ip, UF_X uint16_t port) UF_BANKED
+{
+	uf_memcpy(uf_state.ctrl_ip, ip, 4);
+	uf_state.ctrl_port = port;
+	/* Not adopted: the glue gives the address again at each start. On trial:
+	 * the end of the trial stores the state, with this address. */
+	if (!adopted() || uf_agent.trial)
+		return 1;
+	uh_log("unifi: controller address set by the operator, port ", port);
+	return uf_store_commit();
+}
+
 uint8_t uf_agent_forget(void) UF_BANKED
 {
 	UF_X uint8_t ok;

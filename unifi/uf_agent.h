@@ -107,6 +107,11 @@ void uf_agent_poll(void) UF_BANKED;
  * exchange at UF_RS_DONE and UF_RS_ERROR */
 uint8_t uf_agent_rx(UF_X const uint8_t * UF_X p, UF_X uint16_t n) UF_BANKED;
 void uf_agent_done(UF_X uint8_t result) UF_BANKED;
+/* The operator gives the address of the controller (CLI). An adopted device
+ * keeps its key and informs there from now on: this is how it follows a
+ * controller that got another address. Returns 0 if the address did not get
+ * into the flash. */
+uint8_t uf_agent_ctrl(UF_X const uint8_t * UF_X ip, UF_X uint16_t port) UF_BANKED;
 /* Clears the adoption locally (CLI) */
 uint8_t uf_agent_forget(void) UF_BANKED;
 /* The glue aborts the exchange when this returns 1 */

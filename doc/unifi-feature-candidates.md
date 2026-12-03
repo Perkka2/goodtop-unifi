@@ -177,7 +177,7 @@ These functions exist. They are not fully tested on hardware.
 
 | Function | State | Test |
 |---|---|---|
-| Return to the earlier configuration | Simulator only | On the switch. Send a configuration that cuts off the controller, for example a static address in another network. The switch must come back after 150 s. |
+| Return to the earlier configuration | Tested on the switch in 1.7.1 | Done. `unifi uplink 3` moved the protection from the port of the controller. Then UniFi disabled that port. |
 | Static address, gateway and name servers | Simulator only | On the switch. The mildest test sets the current address as the static address. |
 | Management VLAN | Simulator only | Needs a second VLAN in which the switch can connect to the controller. |
 | The second PoE image, for an RTL8238B | Build only | Needs a switch with an RTL8238B, for example a keepLiNK KP-9000-9XHPML-X with the PoE board StandardPOE8-V1.0. The last line of `poe show` must give `image 21164 bytes loaded`. |
@@ -189,7 +189,7 @@ These functions exist. They are not fully tested on hardware.
 | Port isolation, egress rate limit, storm control | The setting is applied. No traffic was measured. | Free ports with two computers. |
 | Fixed speed and duplex | The setting is applied. No device was connected. | Free port with a computer. |
 | SFP+ port | The switch finds a module and reads its data. No link was made. | Needs equipment. The equipment is a second module and a fibre. |
-| Module data in UniFi | Simulator only | On the switch, with a module in the SFP+ port. Without a link, open the address of the "SFP" tab directly: `/manage/default/ports/sfp`. |
+| Module data in UniFi | Tested on the switch in 1.7.1. The "SFP" tab was seen with the simulated switch only. | A link on the SFP+ port shows the tab. |
 
 ## Work that makes other boards possible
 

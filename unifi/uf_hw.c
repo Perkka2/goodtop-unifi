@@ -1598,10 +1598,11 @@ void uf_cli(void) __banked
 		memcpy(ctrl_ip, ip, 4);
 		ctrl_port = v;
 		ctrl_auto = 0;
-		if (g_started && !(uf_state.flags & UF_SF_ADOPTED)) {
-			memcpy(uf_state.ctrl_ip, ip, 4);
-			uf_state.ctrl_port = v;
-		}
+		/* In the startup configuration the agent has not started, and an
+		 * adopted switch then keeps the controller that adopted it. Given
+		 * later, the command also moves an adopted switch. */
+		if (g_started && !uf_agent_ctrl(ip, v))
+			print_string("The address could not be stored\n");
 		cli_start();
 	} else if (word_is(1, "on")) {
 		cfg_off = 0;

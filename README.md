@@ -59,7 +59,9 @@ A function that is not available has one of these causes:
 | Automatic detection of the uplink port | 🟢 Tested |  |
 | Remote syslog server from UniFi | 🟢 Tested |  |
 | Time server and time zone from UniFi | 🟢 Tested |  |
-| Return to the earlier configuration when a new one cuts off the controller | 🔵 Simulator only |  |
+| Return to the earlier configuration when a new one cuts off the controller | 🟢 Tested | UniFi disabled the port of the controller. After 150 seconds the switch went back. The second time it also went back, and then it refused that configuration. |
+| Refusal of a setting that disables the protected port | 🟢 Tested |  |
+| A new address of the controller for an adopted switch (`unifi controller`) | 🟢 Tested | The switch does not find a new address of the controller itself. |
 | Static address, gateway and name servers from UniFi | 🔵 Simulator only |  |
 | Management network (management VLAN) from UniFi | 🔵 Simulator only |  |
 | Firmware update from UniFi (custom upgrade with a URL) | 🟢 Tested |  |
@@ -123,7 +125,7 @@ A function that is not available has one of these causes:
 | Temperature | 🟢 Tested |  |
 | Overheating flag (chip at 100 °C or more) | 🟢 Tested | The flag arrives. It was not tested at 100 °C. |
 | Counters for dropped packets | 🔴 Not available | The chip counter is not identified. UniFi shows 0. |
-| Data of the SFP+ module: vendor, part number, serial number, standard | 🔵 Simulator only | UniFi shows the data on the "SFP" tab of its Ports page. UniFi shows this tab only when an SFP+ port has a link. On the switch, the firmware read a D-Link DEM-311GT correctly. |
+| Data of the SFP+ module: vendor, part number, serial number, standard | 🟢 Tested | The data of a D-Link DEM-311GT came to the controller. UniFi shows the data on the "SFP" tab of its Ports page. UniFi shows this tab only when an SFP+ port has a link. The tab was seen with the simulated switch only. |
 | Temperature and optical power of the SFP+ module | 🔴 Not available | The agent does not send them. The module for the test does not measure them. |
 | Events and alerts in the UniFi log | 🔴 Not available | The cause of a log entry in UniFi is not known. |
 
@@ -479,7 +481,7 @@ Add these lines in **System > Startup configuration**. Save the configuration. T
 
 | Line | Function |
 |---|---|
-| `unifi controller 192.168.1.10` | Sets the address of the controller. |
+| `unifi controller 192.168.1.10` | Sets the address of the controller. In the console, the command also moves an adopted switch to this address. |
 | `unifi off` | Stops the UniFi agent. The switch operates as a standard switch. |
 | `unifi uplink 3` | Sets port 3 as the uplink port and as the protected port. |
 | `passwd ...` | Sets the password of the web interface. |
@@ -511,6 +513,12 @@ The switch uses the address in this sequence:
 3. The address of the default gateway.
 
 After the adoption, the switch always uses the controller that adopted it.
+A `unifi controller` line in the startup configuration does not change this.
+
+If the controller gets a new address, the adopted switch does not find it. UniFi devices get the
+new address from the controller through SSH. This firmware has no SSH. Enter
+`unifi controller <new address>` in the console. The switch keeps its adoption and its
+configuration, and it stores the new address. To prevent this, give the controller a fixed address.
 
 The switch refuses a setting from the controller that disables the protected port.
 The switch also refuses a setting that removes the default network from the protected port.

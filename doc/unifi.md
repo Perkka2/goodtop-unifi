@@ -135,7 +135,8 @@ These are the commands for the console and for the startup configuration:
 
 ```
 unifi                                  status (on the serial console and syslog)
-unifi controller 192.168.1.10 [8080]   use this controller instead of the gateway
+unifi controller 192.168.1.10 [8080]   use this controller instead of the gateway; in the console,
+                                       also move an adopted switch to this address
 unifi controller auto                  back to DHCP option 43 or the gateway
 unifi uplink 1                         always protect UniFi port 1 (default: the port the controller is reached through)
 unifi off | on                         stop / resume informing; "unifi off" in the configuration keeps it off

@@ -1162,6 +1162,32 @@ static void firmware_upgrade(void)
 	memset(fk_flash + FK_FW_START, 0xff, UF_UPG_SIZE);
 }
 
+/* The controller got another address. The operator gives it, and the adopted
+ * device informs there with its key, also after a restart. */
+static void controller_moved(void)
+{
+	static const uint8_t moved[4] = { 192, 0, 2, 77 };
+
+	CHECK(uf_self.adopted);
+	CHECK(run_until_busy(40));
+	CHECK(!memcmp(fk_tcp_ip, CTRL, 4));
+	uf_agent_done(UF_XR_ABORT);	/* nobody there any more */
+	CHECK(uf_agent_ctrl(moved, 8081));
+	CHECK(uf_self.adopted);
+	CHECK(run_until_busy(40));
+	CHECK(!memcmp(fk_tcp_ip, moved, 4) && fk_tcp_port == 8081);
+	CHECK(strstr((char *)uf_xfer.buf, "\r\nHost: 192.0.2.77:8081\r\n"));
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	boot();		/* started with the old address, as the glue does */
+	CHECK(uf_self.adopted);
+	CHECK(run_until_busy(5));
+	CHECK(!memcmp(fk_tcp_ip, moved, 4) && fk_tcp_port == 8081);
+	CHECK(strstr((char *)uf_xfer.buf, "\r\nHost: 192.0.2.77:8081\r\n"));
+	respond("{\"_type\":\"noop\",\"interval\":10}", 2);
+	/* and back, for the tests that follow */
+	CHECK(uf_agent_ctrl(CTRL, 8080));
+}
+
 static void forget(void)
 {
 	uint8_t epoch[8];
@@ -1491,6 +1517,7 @@ void test_agent(void)
 	short_record_kept();
 #endif
 	firmware_upgrade();
+	controller_moved();
 	forget();
 	backoff();
 	store_faults();
