@@ -61,7 +61,8 @@ A function that is not available has one of these causes:
 | Time server and time zone from UniFi | 🟢 Tested |  |
 | Return to the earlier configuration when a new one cuts off the controller | 🟢 Tested | UniFi disabled the port of the controller. After 150 seconds the switch went back. The second time it also went back, and then it refused that configuration. |
 | Refusal of a setting that disables the protected port | 🟢 Tested |  |
-| A new address of the controller for an adopted switch (`unifi controller`) | 🟢 Tested | The switch does not find a new address of the controller itself. |
+| A new address of the controller for an adopted switch (`unifi controller`) | 🟢 Tested |  |
+| The adopted switch finds a controller that has a new address | 🟢 Tested | The switch found the controller through the address that tried SSH, and in a second test through the name `unifi`. DHCP option 43 and the gateway were not used in the tests. |
 | Static address, gateway and name servers from UniFi | 🔵 Simulator only |  |
 | Management network (management VLAN) from UniFi | 🔵 Simulator only |  |
 | Firmware update from UniFi (custom upgrade with a URL) | 🟢 Tested |  |
@@ -515,10 +516,31 @@ The switch uses the address in this sequence:
 After the adoption, the switch always uses the controller that adopted it.
 A `unifi controller` line in the startup configuration does not change this.
 
-If the controller gets a new address, the adopted switch does not find it. UniFi devices get the
-new address from the controller through SSH. This firmware has no SSH. Enter
-`unifi controller <new address>` in the console. The switch keeps its adoption and its
-configuration, and it stores the new address. To prevent this, give the controller a fixed address.
+### A controller with a new address
+
+UniFi devices get a new address of the controller from the controller through SSH. This firmware
+has no SSH. Thus the adopted switch looks for the controller itself.
+
+The search starts when 4 status messages in sequence got no answer with the key of the adoption.
+Then the switch sends the UniFi discovery packets, and it tries these addresses in this sequence:
+
+1. The address that tried to connect to port 22 (SSH) of the switch during the search. A
+   controller does this when it hears a device that does not report. The switch refuses the
+   connection. It only reads the address.
+2. The address from DHCP option 43.
+3. The address of the name `unifi` from the name server.
+4. The address from a `unifi controller` line.
+5. The address of the default gateway.
+
+The switch sends one status message to each address. It does the sequence again after 60 seconds,
+or immediately when a new address tries SSH.
+The switch stores an address only when the answer has the key of the adoption. Only the
+controller has this key. After each other result, the switch uses its earlier address again.
+
+`unifi status` shows the state of the search in the line `Controller lost`.
+
+You can also enter `unifi controller <new address>` in the console. The switch keeps its adoption
+and its configuration, and it stores the new address.
 
 The switch refuses a setting from the controller that disables the protected port.
 The switch also refuses a setting that removes the default network from the protected port.
@@ -587,7 +609,7 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | Address | Size | Contents | In use |
 |---|---|---|---|
 | `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
-| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 203 KB |
+| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 207 KB |
 | `0x040000` | 164 KB | The files of the web interface, compressed | 64 KB |
 | `0x069000` | 24 KB | The image for the RTL8238B PoE controller | 21 KB |
 | `0x06F000` | 4 KB | The startup configuration from the build | |
@@ -596,23 +618,24 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
 | `0x100000` | 1 MB | The firmware does not use this area, with two exceptions. The UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`. The top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
 
-Thus the code can have 256 KB. It has 215 KB. The free 41 KB are in six parts. The first
-area has 4 KB free. Each code bank has between 3 KB and 12 KB free.
+Thus the code can have 256 KB. It has 220 KB. The free 36 KB are in six parts. The first
+area has 4 KB free. Code banks 1 to 4 have between 6 KB and 10 KB free. Code bank 5 has 0.5 KB
+free. It contains most of the UniFi agent.
 
 ### Code and RAM
 
 | | RTLPlayground | This firmware without the UniFi agent | This firmware |
 |---|---|---|---|
-| Code | 140 KB | 156 KB | 215 KB |
-| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 38.0 KB |
-| Internal RAM, of the 128 bytes with direct access | 111 bytes | 116 bytes | 121 bytes |
-| Bytes for the stack | 145 | 140 | 135 |
+| Code | 142 KB | 158 KB | 220 KB |
+| External RAM, of 48 KB | 16.4 KB | 17.3 KB | 38.4 KB |
+| Internal RAM, of the 128 bytes with direct access | 108 bytes | 114 bytes | 119 bytes |
+| Bytes for the stack | 148 | 142 | 137 |
 
-The UniFi agent uses 59 KB of code, 20.7 KB of external RAM and 5 bytes of internal RAM. The PoE
+The UniFi agent uses 61 KB of code, 21.0 KB of external RAM and 5 bytes of internal RAM. The PoE
 driver with the image for the PoE controller, and the other additions, also use memory. They use
-16 KB of code, 0.9 KB of external RAM and 5 bytes of internal RAM.
+16 KB of code, 1.0 KB of external RAM and 6 bytes of internal RAM.
 
-The internal RAM is the limit. It has 7 bytes free. The agent keeps its variables in external RAM. Its
+The internal RAM is the limit. It has 9 bytes free. The agent keeps its variables in external RAM. Its
 5 bytes are flags and temporary values that the compiler puts in internal RAM. When a function is
 too complex, the compiler puts more temporary values there. The agent has no such function now.
 

@@ -63,6 +63,15 @@ In the ten-port shapes:
 - UniFi port 10 is the SFP+ port. The agent applies its VLANs and its name. The agent reports its
   link state, speed and counters. The SFP+ port has no copper PHY, thus the disable setting has no
   effect.
+- An adopted switch that lost its controller looks for it (`find_ctrl()` in `uf_hw.c`).
+  `uf_agent.lost` counts the informs in sequence without an authenticated answer. From
+  `UF_LOST_TRIES` (4), the agent sends the discovery packets and `uf_agent_lost()` is 1. The glue
+  then gives one address at a time to `uf_agent_try()`: the sender of a TCP SYN to port 22 (noted
+  in the receive path of `rtlplayground.c`, the connection is refused as before), DHCP option 43,
+  the name `unifi`, the address of a `unifi controller` line, the default gateway. The agent
+  stores an address only after an answer with a correct GCM tag. After each other result, it uses
+  the earlier address again. A round starts each 60 seconds, or immediately when a new address
+  sends a SYN to port 22.
 - The agent reports the module in the SFP+ port: `sfp_found`, and for a module `sfp_vendor`,
   `sfp_part`, `sfp_serial` and `sfp_compliance`. The firmware reads the first three when the module
   comes. The agent reads the transceiver codes (bytes 3, 6 and 8 of the EEPROM) one time for each
