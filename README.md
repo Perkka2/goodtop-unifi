@@ -111,7 +111,7 @@ A function that is not available has one of these causes:
 | PoE power and budget in the UniFi statistics | 🟢 Tested |  |
 | PoE page in the web interface of the switch | 🟢 Tested |  |
 | Selection of the image that the PoE controller wants | 🟢 Tested | The switch has an RTL8238C. It gets the image of 8028 bytes. |
-| The second image, for an RTL8238B | ⚪ No equipment | On the switch, the firmware finds this image in the flash memory and its checksum is correct. No RTL8238B was available to receive it. |
+| The second image, for an RTL8238B | 🟢 Tested | Tested on a keepLiNK KP-9000-9XHPML-X with version 1.8.0. The PoE controller accepted the image of 21164 bytes and supplied power. |
 | A PoE change in the console or on the PoE page shows in UniFi | 🔴 Not available | UniFi does not support it. UniFi shows its own setting. |
 
 ### Data that UniFi shows
@@ -321,7 +321,10 @@ The controller can set PoE to off for each port.
 
 The firmware can be built for the keepLiNK KP-9000-9XHPML-X, with the board 2M-PCB51-ML-V1.1 or
 2M-PCB51-ML-V1.2. This switch has 8 PoE ports and 1 SFP+ port, as the GT-AFGW-SWTG218ANS.
-This build was not run on a switch. Only the build was tested.
+Version 1.8.0 was run on a switch with the board 2M-PCB51-ML-V1.1 and an RTL8238B.
+The adoption, the PoE power, the PoE power cycle from UniFi and the UniFi topology operated.
+The PoE data was on the correct ports for ports 5 to 8. Ports 1 to 4 were not examined.
+The build for the board 2M-PCB51-ML-V1.2 was not run on a switch.
 
 | Board | `MACHINE` |
 |---|---|
@@ -340,7 +343,9 @@ The switch has a small PoE board. There are two types of this board:
 | StandardPOE8-V1.0 | RTL8238B | 21164 bytes |
 
 The last line of the command `poe show` gives the selection, for example
-`Chip: type 0x39, 0xe8=0x01, image 21164 bytes loaded, second image in flash ok`.
+`Chip: type 0x3a, 0xe8=0x01, image 21164 bytes loaded, second image in flash ok`.
+The value of `0xe8` gives the selection: 2 is the image of 8028 bytes, and a different value is the
+image of 21164 bytes. The type is `0x3a` on the two PoE controllers.
 `poe show` does not change the PoE power. Thus you can use it through an access point that the
 switch supplies with power. `poe load` stops the PoE power for a short time, and then you do not get its answer.
 
