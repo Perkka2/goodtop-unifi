@@ -27,6 +27,7 @@
 #include "uip/uipopt.h"
 #include "uip/uip.h"
 #include "uip/uip_arp.h"
+#include "uip/uip-split.h"
 #include "machine.h"
 #include "poe/poe.h"
 #include "phy.h"
@@ -1050,11 +1051,8 @@ void handle_rx(void)
 #endif
 				uip_arp_ipin();
 				uip_input();
-				if (uip_len) {
-					// Add ethernet frame
-					uip_arp_out();
-					tcpip_output();
-				}
+				if (uip_len)
+					uip_split_output();
 			}
 		} else {
 #ifdef RXTXDBG
@@ -1073,8 +1071,7 @@ void handle_tx(void)
 #ifdef RXTXDBG
 			write_char('.'); print_short(i);
 #endif
-			uip_arp_out();
-			tcpip_output();
+			uip_split_output();
 		}
 	}
 	for(uint8_t i = 0; i < UIP_UDP_CONNS; i++) {
@@ -1194,7 +1191,6 @@ void check_links(void)
 			} else {
 				new = linkbits_p89;
 				old = linkbits_last_p89;
-				linkbits_last_p89 = linkbits_p89;
 			}
 			if (port & 1) {
 				new = (new << 4) | (new >> 4);
@@ -1229,6 +1225,7 @@ void check_links(void)
 			}
 		}
 		cpy_4(linkbits_last, sfr_data);
+		linkbits_last_p89 = linkbits_p89;
 
 		for (uint8_t sds = 0; sds < 2; sds++) {
 			if (change_sds[sds] != SDS_OFF)
