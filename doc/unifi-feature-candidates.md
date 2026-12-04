@@ -189,8 +189,8 @@ These functions exist. They are not fully tested on hardware.
 | Spanning tree off for one port | The setting is applied: the flag `STP_PF_ENABLED` was cleared on the switch. While spanning tree is off for a port, the controller does not send the edge and BPDU guard settings of that port, and the switch keeps the last values. | A second switch. |
 | Port isolation, egress rate limit, storm control | Tested on the switch with traffic. Storm control: broadcast only. | Storm control for multicast and unknown unicast. |
 | Fixed speed and duplex | Tested on the switch with a computer, 100 Mbit/s full duplex. | 10 Mbit/s and half duplex. |
-| SFP+ port | The switch finds a module and reads its data. No link was made. | Needs equipment. The equipment is a second module and a fibre. |
-| Module data in UniFi | Tested on the switch in 1.7.1. The "SFP" tab was seen with the simulated switch only. | A link on the SFP+ port shows the tab. |
+| SFP+ port | Tested on 4 Dec 2026 on a keepLiNK KP-9000-9XHML-X and a DOTX DX-1009N: a link at 10G, with images from a different fork. On the Goodtop switch, the switch finds a module and reads its data, but no link was made. | A link on the Goodtop switch. This needs a second module and a fibre, or a copper module. Also a link at 1G and 2.5G. |
+| Module data in UniFi | Tested on the switch in 1.7.1. The "SFP" tab was seen with the simulated switch, and on a keepLiNK KP-9000-9XHML-X with a DAC cable (image from a different fork). | A link on the SFP+ port shows the tab. |
 
 ## Work that makes other boards possible
 

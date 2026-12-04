@@ -28,6 +28,7 @@ The HoraFlex instructions are in [HoraFlex.md](HoraFlex.md).
 
 The tests used one GT-AFGW-SWTG218ANS with stock firmware V200.1.10.
 The controller was a self-hosted UniFi Network 10.6.109.
+Some results are from a different switch. The note of the function then gives the switch.
 
 Each function has one of these states:
 
@@ -82,7 +83,7 @@ A function that is not available has one of these causes:
 | Port isolation | 🟢 Tested | Two isolated ports: no traffic between them. Traffic to the other ports continued. |
 | Egress rate limit for a port | 🟢 Tested | With a limit of 4000 kbit/s, the data rate went from 230 Mbit/s to 3.8 Mbit/s. |
 | Storm control for a port | 🟢 Tested | Broadcast only. With a limit of 100 packets each second, the switch sent on 520 of 8000 broadcast packets in 4 seconds. Without the limit, it sent on all. |
-| SFP+ port with a module | ⚪ No equipment | The switch finds a module and reads its data. A link needs a second module and a fibre. |
+| SFP+ port with a module | 🟢 Tested | Tested on a keepLiNK KP-9000-9XHML-X with a DAC cable and on a DOTX DX-1009N with a 10GBASE-T module: the SFP+ port had a link at 10G. The images were from a different fork. Refer to "Other switches without PoE". On the GT-AFGW-SWTG218ANS, the switch finds a module and reads its data, but no link was made. |
 | Flow control | 🔴 Not available | The firmware function is missing. |
 | Link aggregation | 🔴 Not available | There is no equipment for the test. The switch accepts the setting. The ports stay separate. |
 | Port security | 🔴 Not available | The firmware function is missing. |
@@ -127,7 +128,7 @@ A function that is not available has one of these causes:
 | Temperature | 🟢 Tested |  |
 | Overheating flag (chip at 100 °C or more) | 🟢 Tested | The flag arrives. It was not tested at 100 °C. |
 | Counters for dropped packets | 🔴 Not available | The chip counter is not identified. UniFi shows 0. |
-| Data of the SFP+ module: vendor, part number, serial number, standard | 🟢 Tested | The data of a D-Link DEM-311GT came to the controller. UniFi shows the data on the "SFP" tab of its Ports page. UniFi shows this tab only when an SFP+ port has a link. The tab was seen with the simulated switch only. |
+| Data of the SFP+ module: vendor, part number, serial number, standard | 🟢 Tested | The data of a D-Link DEM-311GT came to the controller. UniFi shows the data on the "SFP" tab of its Ports page. UniFi shows this tab only when an SFP+ port has a link. On this switch, the tab was seen with the simulated switch only. On a keepLiNK KP-9000-9XHML-X with a link, the tab showed the data of a DAC cable. |
 | Temperature and optical power of the SFP+ module | 🔴 Not available | The agent does not send them. The module for the test does not measure them. |
 | Events and alerts in the UniFi log | 🔴 Not available | The cause of a log entry in UniFi is not known. |
 
@@ -352,6 +353,28 @@ switch supplies with power. `poe load` stops the PoE power for a short time, and
 The table of the PoE ports for this switch is from the RTLPlayground work for the same switch.
 If the table is not correct for a unit, all the ports continue to supply power.
 But a PoE command for one port then changes a different port, and the power data is on the incorrect ports.
+
+## Other switches without PoE
+
+The firmware can be built with the agent for 31 boards without PoE. The table of these boards is in
+[doc/unifi.md](doc/unifi.md). Two of them were run on a switch, with versions 1.7.0 and 1.8.1:
+
+| Switch | Board | `MACHINE` |
+|---|---|---|
+| keepLiNK KP-9000-9XHML-X | 2M-PCB23-V3.1 | `KEEPLINK_KP_9000_9XHML_X_V3_1` |
+| DOTX DX-1009N | PCB-SWTG118AS-V1.0-11430 | `DOTX_DX_1009N` |
+
+The images for these two switches were built from a different fork, which has other changes to the
+web interface. The two switches were adopted, and the SFP+ port had a link at 10G.
+The other boards without PoE were not run on a switch.
+
+> **WARNING:** The agent needs a flash memory of 2 MB or more. Some switches have a flash memory of
+> 512 KB or 1 MB, and those switches cannot run the agent. Examine the flash chip of your switch
+> before you install the firmware.
+
+The DOTX DX-1009N is an example. It has a flash memory of 512 KB. On the unit that was run,
+the flash chip was replaced with a chip of 4 MB. The pages in [doc/devices](doc/devices) give the
+flash memory for many boards. Units of one model can have different flash chips.
 
 ## Tools and parts
 
