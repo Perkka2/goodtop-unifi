@@ -7,6 +7,17 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.8.2 - 2026-12-04
+
+- The firmware contains RTLPlayground up to `a4c5732`. These corrections came from RTLPlayground:
+  - A spanning tree edge port forwards data immediately when its link comes up.
+  - Corrections to the TCP retransmission timer and to the division of a TCP data segment into
+    two halves.
+  - The uptime is correct when the SFP+ ports are empty.
+  - The log has no repeated link messages for the CPU port.
+- The firmware with these changes was built for the GT-AFGW-SWTG218ANS and for the keepLiNK
+  KP-9000-9XHML-X. The host tests were correct. It was not run on a switch.
+
 ## 1.8.1 - 2026-12-04
 
 - In the web interface, a port that supplies PoE power has a small lightning symbol in the accent
