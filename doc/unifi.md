@@ -93,9 +93,10 @@ and that it was not run on the switch.
 | `USWED37` | `2M_PCB51_ML_V1_2__POE` | `KEEPLINK_KP_9000_9XHPML_X` | Build only |
 | `USWED36` | `PCB_SWTG018AS_A_V2_0_1_19649` | `GOODTOP_GT_ST018M`, `HORACO_HC_SWTG218AS`, `HORACO_HC_SWTGW218AS_V2_0_1_19649`, `MOKERLINK_2G08110GSN`, `AMPCOM_WAM902_SWTG018AS`, `SWTG018AS_A_V2_0` | Build only |
 | `USWED36` | `PCB_SWTG118AS_V2_0_16029`, `PCB_SWTG118AS_V2_1_17462` | `HORACO_HC_SWTGW218AS_V2_0_16029`, `MOKERLINK_ZX_SWTGW218AS`, `HORACO_ZX_SWTGW218AS`, `XIKESTOR_SKS3200M_8GPY1XF` | Build only |
-| `USWED36` | `PCB_SWTG118AS_V1_0_11430` | `DOTX_DX_1009N` | Build only |
+| `USWED36` | `PCB_SWTG118AS_V1_0_11430` | `DOTX_DX_1009N` | Tested on the DOTX switch (see below) |
 | `USWED36` | `PCB_SWTG018AS_V2_1_0_19030` | `XIKESTOR_SKS3200_8E1X` | Build only |
-| `USWED36` | `2M_PCB23_V2_0`, `2M_PCB23_V2_2`, `2M_PCB23_V3_1`, `2M_PCB23_V3_2` | `KEEPLINK_KP_9000_9XH_X`, `KEEPLINK_KP_9000_9XHML_X_V2_2`, `KEEPLINK_KP_9000_9XHML_X_V3_1`, `KEEPLINK_KP_9000_9XHML_X_V3_2` | Build only |
+| `USWED36` | `2M_PCB23_V3_1` | `KEEPLINK_KP_9000_9XHML_X_V3_1` | Tested on the keepLiNK switch (see below) |
+| `USWED36` | `2M_PCB23_V2_0`, `2M_PCB23_V2_2`, `2M_PCB23_V3_2` | `KEEPLINK_KP_9000_9XH_X`, `KEEPLINK_KP_9000_9XHML_X_V2_2`, `KEEPLINK_KP_9000_9XHML_X_V3_2` | Build only |
 | `USWED36` | `PB_2132` | `GOALAKE_IG108` | Build only |
 | `USWED36` | `PCB_K0801W_V2_0` | `HISOURCE_HI_K0801WS` | Build only |
 | `USWED36` | `FG_8GT_1SX` | `RUIYING_RY_8GT_1SX` | Build only |
@@ -108,6 +109,17 @@ and that it was not run on the switch.
 | `USWED35` | `PCB_K0501W_V2_0` | `DAVUAZ_DA_K6501W` | Build only |
 | `USWED35` | `PCB_SL310S_4T1T1X_V1_0_1_24107` | `HORACO_ZX310S_4T2XH` | Build only |
 | `USWED35` | `PCB_SWTG024AS_V2_0_16895` | `SWTG024AS_V2_0` | Build only |
+
+Two switches without PoE were run with version 1.7.0, built with `UNIFI_MODEL=USWED36 NO_POE=1`.
+The images were from a fork with other changes to the web interface and the API.
+
+- keepLiNK KP-9000-9XHML-X, PCB marked `2M-PCB23-V3.1`: the switch operates in UniFi. A 10G DAC cable in
+  the SFP+ port showed on the "SFP" tab with vendor, part number, serial number and `DAC`.
+- DOTX DX-1009N, PCB marked `PCB-SWTG118AS-V1.0-11430`: the switch was adopted, and the controller set
+  its ports. A 10GBASE-T module in the SFP+ port showed in UniFi with the data from its EEPROM.
+  This switch is sold as an unmanaged switch. Its flash memory of 512 KiB (see the
+  [device page](devices/PCB-SWTG118AS-V1.0-11430.md)) is too small for the agent. On this unit,
+  the flash chip was replaced with a 4 MB chip. A unit with its original chip cannot run the agent.
 
 The agent keeps its data at `0x180000` in the flash memory. Thus the switch must have a flash memory of
 2 MB or more. This was not examined for the boards with the state "Build only".
