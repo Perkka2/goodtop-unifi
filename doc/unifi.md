@@ -110,8 +110,11 @@ and that it was not run on the switch.
 | `USWED35` | `PCB_SL310S_4T1T1X_V1_0_1_24107` | `HORACO_ZX310S_4T2XH` | Build only |
 | `USWED35` | `PCB_SWTG024AS_V2_0_16895` | `SWTG024AS_V2_0` | Build only |
 
-Two switches without PoE were run with version 1.7.0, built with `UNIFI_MODEL=USWED36 NO_POE=1`.
-The images were from a fork with other changes to the web interface and the API.
+Two switches without PoE were run with versions 1.7.0 and 1.8.1, built with
+`UNIFI_MODEL=USWED36 NO_POE=1`. The images were from a fork with other changes to the web interface
+and the API. With 1.8.1, the two switches stayed adopted after the update, the controller answered
+their status messages, and the SFP+ port had a link at 10G. The search for a lost controller was not
+tested. The other results below are from 1.7.0.
 
 - keepLiNK KP-9000-9XHML-X, PCB marked `2M-PCB23-V3.1`: the switch operates in UniFi. A 10G DAC cable in
   the SFP+ port showed on the "SFP" tab with vendor, part number, serial number and `DAC`.
