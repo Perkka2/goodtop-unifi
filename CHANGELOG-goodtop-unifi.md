@@ -7,6 +7,12 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.8.1 - 2026-12-04
+
+- In the web interface, a port that supplies PoE power has a small lightning symbol in the accent
+  colour. The symbol was a red dot. The `PoE ... W` label in the traffic table has the same colour.
+  Red is the colour for errors, thus the red dot looked like a fault.
+
 ## 1.8.0 - 2026-12-03
 
 - An adopted switch that lost its controller looks for it. After 4 status messages without an
