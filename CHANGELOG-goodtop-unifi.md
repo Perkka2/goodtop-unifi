@@ -14,8 +14,10 @@ commit after it.
   new functions of the agent. The agent does the same work as before.
 - With the GT-AFGW-SWTG218ANS build, the free space is 7.0 KB, 8.5 KB, 6.9 KB, 6.9 KB and 10.7 KB
   in code banks 1 to 5.
-- This was not run on a switch. The host tests were correct, and the firmware was built for boards
-  with PoE and without PoE.
+- The host tests were correct, and the firmware was built for boards with PoE and without PoE.
+- This version was run on the GT-AFGW-SWTG218ANS, installed with the web interface. The switch kept
+  its configuration and its adoption. The agent read its stored data and the controller answered the
+  status messages. The PoE ports supplied power. The agent did not write to its store in this test.
 
 ## 1.8.3 - 2026-12-05
 
@@ -27,11 +29,12 @@ commit after it.
 - The last line of `poe show` gives the state of the two images in the flash memory.
 - If the image that the PoE controller wants is not in the flash memory, the PoE ports have no power.
   The log gives `no first image in the flash` or `no second image in the flash`.
-- This was not run on a switch. The firmware was built for the four boards with PoE. In the image for
-  the GT-AFGW-SWTG218ANS, the two PoE images were at the correct addresses and had the known SHA-256.
-  On an RTL8238C, the image now comes from the flash memory in pieces, with short stops between the
-  pieces. An RTL8238B accepted its image in this way with 1.8.0. An RTL8238C did not get an image in
-  this way before.
+- The firmware was built for the four boards with PoE. In the image for the GT-AFGW-SWTG218ANS, the
+  two PoE images were at the correct addresses and had the known SHA-256.
+- On an RTL8238C, the image now comes from the flash memory in pieces, with short stops between the
+  pieces. This was run on the GT-AFGW-SWTG218ANS with the firmware 1.8.4. The RTL8238C accepted the
+  image, and the PoE ports supplied power. `poe show` gave `image 8028 bytes loaded, first image in
+  flash ok, second image in flash ok`.
 
 ## 1.8.2 - 2026-12-04
 
@@ -42,7 +45,8 @@ commit after it.
   - The uptime is correct when the SFP+ ports are empty.
   - The log has no repeated link messages for the CPU port.
 - The firmware with these changes was built for the GT-AFGW-SWTG218ANS and for the keepLiNK
-  KP-9000-9XHML-X. The host tests were correct. It was not run on a switch.
+  KP-9000-9XHML-X. The host tests were correct. These changes were run on the GT-AFGW-SWTG218ANS
+  with the firmware 1.8.4.
 
 ## 1.8.1 - 2026-12-04
 
