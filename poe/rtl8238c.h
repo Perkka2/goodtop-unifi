@@ -27,16 +27,16 @@ struct poe_cfg {
 	uint8_t port_map[8];		// POE_PORT() per front port, see above
 };
 
-/* Firmware image generated from the stock firmware by tools/poe_extract and
- * linked into BANK4 together with the driver. */
-extern __code const uint8_t poe_firmware[];
-extern __code const uint16_t poe_firmware_len;
 extern __code const struct poe_cfg poe_cfg;
 
-/* The stock firmware's second image, for a chip whose register 0xe8 does not
- * read 2. The build puts it into the flash at POE_FW2_ADDR, outside the code
- * banks (see the Makefile), and the driver reads it from there. */
-#define PSE_FW2_ID		0x0f	/* container id of that image */
+/* The two images of the stock firmware, lifted out by tools/poe_extract: the
+ * first for a chip whose register 0xe8 reads 2, the second for any other
+ * chip. The build puts them into the flash at POE_FW1_ADDR and POE_FW2_ADDR,
+ * outside the code banks (see the Makefile), and the driver reads them from
+ * there. */
+#define PSE_FW1_ID		0x0b	/* container id of the first image */
+#define PSE_FW1_MAX		8192U	/* flash from POE_FW1_ADDR to POE_FW2_ADDR */
+#define PSE_FW2_ID		0x0f	/* container id of the second image */
 #define PSE_FW2_MAX		24576U	/* flash from POE_FW2_ADDR to the default configuration */
 
 #endif

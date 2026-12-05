@@ -294,9 +294,10 @@ The build finds the images in the file. It examines the checksum in each image a
 If the file does not have the two images, the build stops.
 If a SHA-256 is different, the build shows a warning. Then that image was not tested with this firmware.
 
-The image for the RTL8238C is in a code bank. The image for the RTL8238B is too large for a code bank.
-It is in the data area of the flash memory, at `0x069000`. The firmware examines its checksum before
-it sends the image to the PoE controller.
+The two images are in the data area of the flash memory. The image for the RTL8238C is at `0x067000`,
+and the image for the RTL8238B is at `0x069000`. They use no space in the code banks. A firmware update
+writes them together with the code. The firmware examines the checksum of an image before it sends the
+image to the PoE controller.
 
 ### Update files from the vendors
 
@@ -344,7 +345,8 @@ The switch has a small PoE board. There are two types of this board:
 | StandardPOE8-V1.0 | RTL8238B | 21164 bytes |
 
 The last line of the command `poe show` gives the selection, for example
-`Chip: type 0x3a, 0xe8=0x01, image 21164 bytes loaded, second image in flash ok`.
+`Chip: type 0x3a, 0xe8=0x01, image 21164 bytes loaded, first image in flash ok, second image in flash ok`.
+The first image is the image of 8028 bytes.
 The value of `0xe8` gives the selection: 2 is the image of 8028 bytes, and a different value is the
 image of 21164 bytes. The type is `0x3a` on the two PoE controllers.
 `poe show` does not change the PoE power. Thus you can use it through an access point that the
@@ -639,11 +641,12 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 |---|---|---|---|
 | `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
 | `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 207 KB |
-| `0x040000` | 164 KB | The files of the web interface, compressed | 64 KB |
+| `0x040000` | 156 KB | The files of the web interface, compressed | 64 KB |
+| `0x067000` | 8 KB | The image for the RTL8238C PoE controller | 8 KB |
 | `0x069000` | 24 KB | The image for the RTL8238B PoE controller | 21 KB |
 | `0x06F000` | 4 KB | The startup configuration from the build | |
 | `0x070000` | 4 KB | The startup configuration that you save | |
-| `0x071000` | 60 KB | Not used. The last two bytes are the checksum of the image. | |
+| `0x071000` | 60 KB | Not used. A firmware update does not write the flash memory from `0x070000`, thus data of the firmware cannot be here. The last two bytes are the checksum of the image. | |
 | `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
 | `0x100000` | 1 MB | The firmware does not use this area, with two exceptions. The UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`. The top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
 

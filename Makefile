@@ -132,14 +132,19 @@ POE_SRCS += $(POE_CHIP_SRCS)
 
 # The stock firmware has a second PSE image and sends it to a chip whose
 # register 0xe8 does not read 2. Units of one switch model come with either
-# chip, so the RTL8238C driver has both. No code bank has room for the 21 KiB
-# of the second image: it goes into the data part of the flash, above the web
-# pages, and the driver reads it from there (see poe/rtl8238c.c).
+# chip, so the RTL8238C driver has both. The two images take no room in a code
+# bank: they go into the data part of the flash, between the web pages and the
+# default configuration, and the driver reads them from there (see
+# poe/rtl8238c.c). A firmware update writes the flash below the saved
+# configuration only, so the images must stay below it.
 ifeq ($(MACHINE_POE_CHIP),RTL8238C)
+POE_FW_SRC :=
+POE_FW1_LOCATION := 421888
 POE_FW2_LOCATION := 430080
+POE_FW1_BIN := $(POE_FW_DIR)/poe_fw_RTL8238C_$(MACHINE).bin
 POE_FW2_BIN := $(POE_FW_DIR)/poe_fw_RTL8238B_$(MACHINE).bin
-HTML_LIMIT = $(POE_FW2_LOCATION)
-MACHINE_CC_FLAGS += -DPOE_FW2_ADDR=$(POE_FW2_LOCATION)
+HTML_LIMIT = $(POE_FW1_LOCATION)
+MACHINE_CC_FLAGS += -DPOE_FW1_ADDR=$(POE_FW1_LOCATION) -DPOE_FW2_ADDR=$(POE_FW2_LOCATION)
 endif
 endif
 endif
@@ -216,7 +221,7 @@ VERSION_NAME = $(VERSION_EXTENSION)
 # and the "version" command show the name, the board and that version.
 # The version follows the commits, see "Versions" in README.md: a commit that
 # changes it also adds its entry to CHANGELOG-goodtop-unifi.md.
-GT_VERSION = 1.8.2
+GT_VERSION = 1.8.3
 ifneq ($(UNIFI_MODEL),)
 	VERSION_EXTENSION = v$(GT_VERSION)-$(GIT_VERSION)
 	VERSION_NAME = goodtop-unifi $(MACHINE_PCB_NAME) $(VERSION_EXTENSION)
@@ -429,12 +434,19 @@ $(POE_STOCK_FW):
 	@echo "       Put the vendor firmware there, or build with NO_POE=1." >&2
 	@false
 
+ifneq ($(POE_FW_SRC),)
 $(POE_FW_SRC): $(POE_STOCK_FW) tools/poe_extract.c | tools
 	@mkdir -p $(dir $@)
 	@echo "Extracting $(MACHINE_POE_CHIP) PSE firmware to $@"
 	tools/$(BUILDDIR)/poe_extract -i $(POE_STOCK_FW) -c $(MACHINE_POE_CHIP) -o $@
+endif
 
 ifneq ($(POE_FW2_BIN),)
+$(POE_FW1_BIN): $(POE_STOCK_FW) tools/poe_extract.c | tools
+	@mkdir -p $(dir $@)
+	@echo "Extracting the first PSE firmware to $@"
+	tools/$(BUILDDIR)/poe_extract -i $(POE_STOCK_FW) -c RTL8238C -r -o $@
+
 $(POE_FW2_BIN): $(POE_STOCK_FW) tools/poe_extract.c | tools
 	@mkdir -p $(dir $@)
 	@echo "Extracting the second PSE firmware to $@"
@@ -495,7 +507,7 @@ $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACH
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
 
-$(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(POE_FW2_BIN) | tools
+$(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(POE_FW1_BIN) $(POE_FW2_BIN) | tools
 	@mkdir -p "$(dir $@)"
 	if [ -e "$@" ]; then rm "$@"; fi
 	tools/$(BUILDDIR)/imagebuilder -i $(BUILDDIR)/rtlplayground.img "$@"
@@ -503,8 +515,11 @@ $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(POE_FW2_BIN
 	tools/$(BUILDDIR)/fileadder -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$@"
 	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -z -d $(HTML_MIN) -b BANK1 "$@"
 ifneq ($(POE_FW2_BIN),)
+	@if [ $$(( $(POE_FW1_LOCATION) + $$(wc -c < $(POE_FW1_BIN)) )) -gt $(POE_FW2_LOCATION) ]; then \
+		echo "ERROR: $(POE_FW1_BIN) does not fit below the second PSE image." >&2; exit 1; fi
 	@if [ $$(( $(POE_FW2_LOCATION) + $$(wc -c < $(POE_FW2_BIN)) )) -gt $(DEFAULT_CONFIG_LOCATION) ]; then \
 		echo "ERROR: $(POE_FW2_BIN) does not fit below the default configuration." >&2; exit 1; fi
+	dd if=$(POE_FW1_BIN) of="$@" bs=1 seek=$(POE_FW1_LOCATION) conv=notrunc status=none
 	dd if=$(POE_FW2_BIN) of="$@" bs=1 seek=$(POE_FW2_LOCATION) conv=notrunc status=none
 endif
 	tools/$(BUILDDIR)/crc_calculator -u "$@"

@@ -7,6 +7,22 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.8.3 - 2026-12-05
+
+- The image for the RTL8238C PoE controller is in the data area of the flash memory, at `0x067000`.
+  It was in code bank 4. The image for the RTL8238B stays at `0x069000`. The firmware reads the two
+  images in the same way and examines the checksum of each image before it sends the image.
+  This gives 8 KB of free space in code bank 4.
+- The area for the files of the web interface is 156 KB. It was 164 KB. The files use 64 KB.
+- The last line of `poe show` gives the state of the two images in the flash memory.
+- If the image that the PoE controller wants is not in the flash memory, the PoE ports have no power.
+  The log gives `no first image in the flash` or `no second image in the flash`.
+- This was not run on a switch. The firmware was built for the four boards with PoE. In the image for
+  the GT-AFGW-SWTG218ANS, the two PoE images were at the correct addresses and had the known SHA-256.
+  On an RTL8238C, the image now comes from the flash memory in pieces, with short stops between the
+  pieces. An RTL8238B accepted its image in this way with 1.8.0. An RTL8238C did not get an image in
+  this way before.
+
 ## 1.8.2 - 2026-12-04
 
 - The firmware contains RTLPlayground up to `a4c5732`. These corrections came from RTLPlayground:
