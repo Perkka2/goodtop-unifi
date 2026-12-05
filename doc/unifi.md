@@ -27,7 +27,7 @@ make MACHINE=SWTG024AS_A_V2_0_1_5C_1SFP UNIFI=1 UNIFI_VERSION=2.1.8.971
 | `UNIFI_MODEL_DISPLAY` | display name (default "Switch Flex Mini 2.5G 5") |
 | `FLASH_DUMP=1` | only the flash backup features below; implied by `UNIFI=1` and `UNIFI_MODEL` |
 
-The agent is in code BANK5 (flash 0x34000-0x3FFFF). Without `UNIFI=1` or `UNIFI_MODEL`, the build
+Most of the agent is in code BANK5 (flash 0x34000-0x3FFFF). Without `UNIFI=1` or `UNIFI_MODEL`, the build
 does not change.
 
 In the default shape, UniFi ports 1-5 are the front-panel ports 1-5 (`machine.phys_to_log_port`).
@@ -392,7 +392,10 @@ the same network, restarted after approximately 2 minutes, and stayed adopted.
   `max_aggregate_sessions`. If the controller sends `opmode=aggregate` anyway, the agent accepts
   the configuration. The ports continue to switch on their own, and the log says so.
 - The ten-port PoE shape uses 79 % of the external RAM (approximately 10.5 KiB free).
-- `uf_cfg.c` is in BANK4 and `uf_upg.c` is in BANK3, because BANK5 has no room for them.
+- `uf_cfg.c` and `uf_msg.c` are in BANK4, and `uf_store.c` and `uf_upg.c` are in BANK3. This keeps
+  free space in BANK5 for new functions. A function in one bank cannot read a text that is in a
+  different bank. Thus each of these files uses its texts only in its own functions. The text that
+  `uf_store.c` gives to `uh_log()` is in `uf_agent.c`, in the bank of `uh_log()`.
 - A web update and a download from the controller at the same time write the same staging
   area. Then neither is installed, because the boot code checks the checksum of what it finds.
 

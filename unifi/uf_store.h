@@ -58,6 +58,10 @@ extern UF_X uint8_t uf_store_foreign;
 /* Set when the loaded plan came from an older build and lacks its newer settings */
 extern UF_X uint8_t uf_store_old_plan;
 
+/* Text of the log message for a sector with unknown data. It is in
+ * uf_agent.c, in the code bank of uh_log() (see uf_store.c) */
+extern UF_C const char uf_store_msg_foreign[];
+
 /* Loads the newest valid record, or defaults (unadopted, epoch 0). A stored
  * plan is loaded into uf_plan (UF_SF_PLAN set in uf_state.flags) */
 void uf_store_load(void) UF_BANKED;

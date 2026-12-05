@@ -16,8 +16,12 @@
 #include "uf_hw.h"
 
 #ifdef __SDCC
-#pragma codeseg BANK5
-#pragma constseg BANK5
+/* BANK5, where most of the agent is, has no room. This file runs only when
+ * the record is read or written, so the calls from another bank cost little.
+ * A text for uh_log() must not be in this file: uh_log() is in BANK5 and
+ * reads the text from there. */
+#pragma codeseg BANK3
+#pragma constseg BANK3
 #endif
 
 #define REC_VERSION	2
@@ -229,7 +233,7 @@ uint8_t uf_store_commit(void) UF_BANKED
 	s_addr = slot_addr(target);
 	if (!sector_is_ours()) {
 		uf_store_foreign = 1;
-		uh_log("unifi: store sector holds unknown data, writes disabled: ", (uint16_t)(s_addr >> 12));
+		uh_log(uf_store_msg_foreign, (uint16_t)(s_addr >> 12));
 		return 0;
 	}
 	uf_state.seq++;

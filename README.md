@@ -640,7 +640,7 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | Address | Size | Contents | In use |
 |---|---|---|---|
 | `0x000000` | 16 KB | Code that is always in the address space | 12 KB |
-| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 207 KB |
+| `0x004000` | 5 × 48 KB | Code banks 1 to 5. The 8051 has a 64 KB address space. One bank at a time is in this space. | 200 KB |
 | `0x040000` | 156 KB | The files of the web interface, compressed | 64 KB |
 | `0x067000` | 8 KB | The image for the RTL8238C PoE controller | 8 KB |
 | `0x069000` | 24 KB | The image for the RTL8238B PoE controller | 21 KB |
@@ -650,22 +650,24 @@ The flash memory has 2 MB. The firmware image is the first 512 KB of it.
 | `0x080000` | 512 KB | A new image waits here during a firmware update. The switch copies it to the start at the next restart. | |
 | `0x100000` | 1 MB | The firmware does not use this area, with two exceptions. The UniFi agent keeps its adoption data and the last configuration in two sectors of 4 KB at `0x180000` and `0x181000`. The top of the memory holds data from the manufacturer, with the MAC address at `0x1FC000`. | |
 
-Thus the code can have 256 KB. It has 220 KB. The free 36 KB are in six parts. The first
-area has 4 KB free. Code banks 1 to 4 have between 6 KB and 10 KB free. Code bank 5 has 0.5 KB
-free. It contains most of the UniFi agent.
+Thus the code can have 256 KB. It has 212 KB. The free 44 KB are in six parts. The first
+area has 4 KB free. Code banks 1 to 4 have between 7 KB and 8.5 KB free. Code bank 5 has 10.7 KB
+free. It contains most of the UniFi agent. The parts `uf_cfg.c` and `uf_msg.c` of the agent are in
+code bank 4, and `uf_store.c` and `uf_upg.c` are in code bank 3.
 
 ### Code and RAM
 
 | | RTLPlayground | This firmware without the UniFi agent | This firmware |
 |---|---|---|---|
-| Code | 142 KB | 158 KB | 220 KB |
+| Code | 142 KB | 151 KB | 212 KB |
 | External RAM, of 48 KB | 16.4 KB | 17.3 KB | 38.4 KB |
 | Internal RAM, of the 128 bytes with direct access | 108 bytes | 114 bytes | 119 bytes |
 | Bytes for the stack | 148 | 142 | 137 |
 
 The UniFi agent uses 61 KB of code, 21.0 KB of external RAM and 5 bytes of internal RAM. The PoE
-driver with the image for the PoE controller, and the other additions, also use memory. They use
-16 KB of code, 1.0 KB of external RAM and 6 bytes of internal RAM.
+driver and the other additions also use memory. They use
+9 KB of code, 1.0 KB of external RAM and 6 bytes of internal RAM. The images for the PoE controller
+are not in the code.
 
 The internal RAM is the limit. It has 9 bytes free. The agent keeps its variables in external RAM. Its
 5 bytes are flags and temporary values that the compiler puts in internal RAM. When a function is

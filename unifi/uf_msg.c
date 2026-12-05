@@ -9,8 +9,10 @@
 #include "uf_ident.h"
 
 #ifdef __SDCC
-#pragma codeseg BANK5
-#pragma constseg BANK5
+/* BANK5, where most of the agent is, has no room. The texts of this file
+ * are read by its own functions only, so they are in the same bank. */
+#pragma codeseg BANK4
+#pragma constseg BANK4
 #endif
 
 UF_X struct uf_tele uf_tele;

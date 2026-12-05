@@ -7,6 +7,16 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.8.4 - 2026-12-05
+
+- Two parts of the UniFi agent are in other code banks: `uf_store.c` is in code bank 3 and `uf_msg.c`
+  is in code bank 4. Code bank 5 has 10.7 KB of free space. It had 0.5 KB. Thus there is space for
+  new functions of the agent. The agent does the same work as before.
+- With the GT-AFGW-SWTG218ANS build, the free space is 7.0 KB, 8.5 KB, 6.9 KB, 6.9 KB and 10.7 KB
+  in code banks 1 to 5.
+- This was not run on a switch. The host tests were correct, and the firmware was built for boards
+  with PoE and without PoE.
+
 ## 1.8.3 - 2026-12-05
 
 - The image for the RTL8238C PoE controller is in the data area of the flash memory, at `0x067000`.

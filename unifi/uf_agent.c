@@ -43,6 +43,8 @@
 #define DISC_INTERVAL		10
 
 UF_X struct uf_agent uf_agent;
+/* For uf_store.c, which is in another code bank than uh_log() */
+UF_C const char uf_store_msg_foreign[] = "unifi: store sector holds unknown data, writes disabled: ";
 UF_X uint8_t uf_buf[UF_BUF_SIZE];
 
 /* MD5("ubnt") */
