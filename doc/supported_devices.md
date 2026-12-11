@@ -4,9 +4,11 @@ The following devices have been tested and are fully working:
 | Brand    | Type            | Managed | PCB                                                                                   | Flash | Ports |
 |----------|-----------------|---------|---------------------------------------------------------------------------------------|-------|-------|
 | Ampcom   | WAM902-SWTG018AS| No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
+| Ampcom   | WAMJHJ-8125MNG  | Yes     | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 2M    | 8 + 1 |
 | Binardat | 2G06-04210GSM   | No      | [PCB-SWTG024AS-A-2.0.1](devices/20240111.md)                                          | 16M   | 4 + 2 |
 | Davuaz   | Da-K6501W       | No      | [PCB-K0501W-V2.0](devices/PCB-K0501W-V2.0.md)                                         |       | 5 + 1 |
 | DOTX     | DX-1009N        | No      | [PCB-SWTG118AS-V1.0-11430](devices/PCB-SWTG118AS-V1.0-11430.md)                       | 0.5M  | 8 + 1 |
+| FOXNEO   | FNS-1200        | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         | 2M    | 4 + 2 |
 | FOXNEO   | FNS-1200P       | No      | [PCB-K0402W-U13-V2.0](devices/PCB-K0402W-U13-V2.0.md)                                 | 2M    | 4 + 2 |
 | Goalake  | IG108           | No      | [PB-2132](devices/PB-2132.md)                                                         | 4M    | 8 + 1 |
 | Goalake  | IG204           | No      | [PB-2131](devices/PB-2131.md)                                                         | 4M    | 4 + 2 |
@@ -27,6 +29,7 @@ The following devices have been tested and are fully working:
 | Horaco   | HC-SWTGW215AS   | Yes     | [SWTG024AS-A-V2.0.1_19650_5C_1SFP](devices/PCB-SWTG024AS-A-V2.0.1_19650.md)           | 2M    | 5 + 1 |
 | Horaco   | HC-SWTGW218AS   | Yes     | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               |       | 8 + 1 |
 | Horaco   | HC-SWTGW218AS   | Yes     | [SWTG118AS-V2.1](devices/PCB-SWTG118AS-V2.0-16029.md)                                 | 2M    | 8 + 1 |
+| Horaco   | ZX-AFGW-SWTG218ANS-150 | Yes     | [PCB-AFG-SWTG118ANS-V1.2-17459](devices/PCB-AFG-SWTG118ANS-V1.2-17459.md)             | 2M    | 8 + 1 |
 | Horaco   | ZX-SG4T2        | No      | [SWTG024AS-A-V2.0.1_19650_4C_2SFP](devices/PCB-SWTG024AS-A-V2.0.1_19650.md)           | 0.5M  | 4 + 2 |
 | Horaco   | ZX-SWTG124AS    | Yes     | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       |       | 4 + 2 |
 | Horaco   | ZX-SWTGW218AS   | Yes     | [PCB-SWTG118AS-V2.1-17462](devices/PCB-SWTG118AS-V2.1-17462.md)                       | 2M    | 8 + 1 |
@@ -79,6 +82,7 @@ The following devices have been tested and are fully working:
 | YuanLey  | YS25-0402       | No      | [PCB-K0402W-V1.0](devices/PCB-K0402W-V1.0.md)                                         | 2M    | 4 + 2 |
 | YuanLey  | YS25-0402       | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         | 2M    | 4 + 2 |
 | YuanLey  | YS25-0402M      | Yes     | [SIRIVISION_S25G2206FP_V1_1](devices/S25G2206FP_V1.1.md)                              | 2M    | 4 + 2 |
+| YuLinca  | 2G09110GSMN     | Yes     | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 2M    | 8 + 1 |
 | ZoeRax   | HG0402XG        | No      | [HG0402XG_V1.1](devices/HG0402XG_V1.1.md)                                             | 1M    | 4 + 2 |
 | Ztyuav   | Z-QWYT0402      | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         |       | 4 + 2 |
 | ZX       | SWTG024AS       | No      | [PCB-SWTG024AS-V1.0-16584](devices/PCB-SWTG024AS-V1.0-16584.md)                                               | 0.5M  | 4 + 2 |
