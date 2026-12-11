@@ -112,7 +112,7 @@ A function that is not available has one of these causes:
 | PoE power and budget in the UniFi statistics | 🟢 Tested |  |
 | PoE page in the web interface of the switch | 🟢 Tested |  |
 | Selection of the image that the PoE controller wants | 🟢 Tested | The switch has an RTL8238C. It gets the image of 8028 bytes. |
-| The second image, for an RTL8238B | 🟢 Tested | Tested on a keepLiNK KP-9000-9XHPML-X with version 1.8.0. The PoE controller accepted the image of 21164 bytes and supplied power. |
+| The second image, for an RTL8238B | 🟢 Tested | Tested on a keepLiNK KP-9000-9XHPML-X with version 1.8.0 and on a XikeStor SKS3200-8E1-P with version 1.8.1. The PoE controller accepted the image of 21164 bytes and supplied power. |
 | A PoE change in the console or on the PoE page shows in UniFi | 🔴 Not available | UniFi does not support it. UniFi shows its own setting. |
 
 ### Data that UniFi shows
@@ -355,6 +355,31 @@ switch supplies with power. `poe load` stops the PoE power for a short time, and
 The table of the PoE ports for this switch is from the RTLPlayground work for the same switch.
 If the table is not correct for a unit, all the ports continue to supply power.
 But a PoE command for one port then changes a different port, and the power data is on the incorrect ports.
+
+### The board PCB-AFG-SWTG118ANS-V1.2-17459
+
+The firmware can be built for the board PCB-AFG-SWTG118ANS-V1.2-17459, with PoE and as `USWED37`.
+This is an older board with 8 PoE ports and 1 SFP+ port. Its PoE controller is on the main board.
+RTLPlayground has the support for this board. Its LEDs have different connections from the LEDs of
+the GT-AFGW-SWTG218ANS. Thus the board has its own build.
+
+| Switch | `MACHINE` |
+|---|---|
+| XikeStor SKS3200-8E1-P | `XIKESTOR_SKS3200_8E1_P` |
+| Horaco ZX-AFGW-SWTG218ANS-150 | `HORACO_ZX_AFGW_SWTG218ANS_150` |
+
+The two builds were not run on a switch. These results are from a XikeStor SKS3200-8E1-P with this
+board and a different build:
+
+- With the image for the GT-AFGW-SWTG218ANS, version 1.8.1, the PoE ports supplied power. `poe show`
+  gave `0xe8=0x01, image 21164 bytes loaded`. Thus this unit has a PoE controller that wants the
+  image of 21164 bytes.
+- The PoE data was not examined for each port.
+- The UniFi agent was not used on this switch.
+
+The startup configuration for the build is `unifi/release/gt-afgw-swtg218ans.txt`.
+As the file of the stock firmware, use a file that has the two images of the table in "PoE".
+An update file for the GT-AFGW-SWTG218ANS has them.
 
 ## Other switches without PoE
 

@@ -7,6 +7,22 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.9.0 - 2026-12-12
+
+- The firmware can be built with PoE and as `USWED37` for the board PCB-AFG-SWTG118ANS-V1.2-17459.
+  There are two builds: `XIKESTOR_SKS3200_8E1_P` for the XikeStor SKS3200-8E1-P and
+  `HORACO_ZX_AFGW_SWTG218ANS_150` for the Horaco ZX-AFGW-SWTG218ANS-150. The support for the board
+  is from RTLPlayground. The PoE definition is the same as for the GT-AFGW-SWTG218ANS.
+- These builds were not run on a switch. On a XikeStor SKS3200-8E1-P, the image for the
+  GT-AFGW-SWTG218ANS, version 1.8.1, supplied PoE power. The PoE controller of that unit answered
+  `0x01` in register `0xe8` and accepted the image of 21164 bytes.
+- The firmware contains RTLPlayground up to `2f31e2c`. These changes came from RTLPlayground:
+  - Five new boards. One of them is the PCB-AFG-SWTG118ANS-V1.2-17459.
+  - A correction to the receive lanes of the first SerDes on the RTL8372N and the RTL8373N.
+  - The setup of the internal PHYs is in one location.
+  - In the web interface, a command of more than one line marks the configuration as not saved,
+    and the VLAN list is filled from one refresh at a time.
+
 ## 1.8.4 - 2026-12-05
 
 - Two parts of the UniFi agent are in other code banks: `uf_store.c` is in code bank 3 and `uf_msg.c`

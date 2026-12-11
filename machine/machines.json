@@ -142,7 +142,7 @@
   {
     "machine": "HORACO_ZX_AFGW_SWTG218ANS_150",
     "friendly_name": "Horaco ZX-AFGW-SWTG218ANS-150",
-    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459"
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459__POE"
   },
   {
     "machine": "HORACO_ZX_SG4T2",
@@ -368,6 +368,11 @@
     "machine": "XIKESTOR_SKS3200M_8GPY1XF",
     "friendly_name": "XikeStor SKS3200M-8GPY1XF",
     "pcb": "PCB_SWTG118AS_V2_1_17462"
+  },
+  {
+    "machine": "XIKESTOR_SKS3200_8E1_P",
+    "friendly_name": "XikeStor SKS3200-8E1-P",
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459__POE"
   },
   {
     "machine": "XIKESTOR_SKS3200_8E1X",
