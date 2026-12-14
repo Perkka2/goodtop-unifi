@@ -7,6 +7,28 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.10.0 - 2026-12-14
+
+- PoE devices keep their power during a restart of the switch without a power cycle, on a switch
+  with an RTL8238C. A firmware update is such a restart. The firmware reads bit 5 of register
+  `0xec` of the PoE controller before the reset. If the PoE controller has its image, the firmware
+  does not reset it and does not send the image.
+- After a power cycle, the firmware sends the image as before. `poe load` always resets the PoE
+  controller and sends the image. An RTL8238B always gets its image at the start.
+- The last line of `poe show` gives the value of `0xec` at the start, and `image 8028 bytes kept`
+  when the firmware did not send the image.
+- On the GT-AFGW-SWTG218ANS, the value was `0x02` after a power cycle and `0x24` after a firmware
+  update. Two access points on the PoE ports kept their power during a firmware update from the
+  web interface. The interruption of the network was 70 seconds. This test used an image with a
+  build setting for this function. In the released code, the function has no setting and looks at
+  the type of the PoE controller. That code was not run on a switch. A restart from the web
+  interface or from UniFi was not tested.
+- In this test, the controller did not answer the first status message after the start. It answered
+  the subsequent messages. The cause is not known.
+- The firmware 1.9.0, with RTLPlayground up to `2f31e2c`, was run on the GT-AFGW-SWTG218ANS in
+  this test. The switch kept its configuration and its adoption. The agent wrote its stored data
+  and read it after the restart.
+
 ## 1.9.0 - 2026-12-12
 
 - The firmware can be built with PoE and as `USWED37` for the board PCB-AFG-SWTG118ANS-V1.2-17459.

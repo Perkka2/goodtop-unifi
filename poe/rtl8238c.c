@@ -104,6 +104,9 @@ static __xdata uint8_t pse_img2;	// 1: the chip wants the second image
 static __xdata uint8_t st_step;		// 0: none, 1: type read, 2: 0xe8 read, 3: image accepted
 static __xdata uint8_t st_type;
 static __xdata uint8_t st_e8;
+static __xdata uint8_t st_ec;		// 0xec as the driver found it, before the reset
+static __xdata uint8_t st_ec_ok;	// 1: the chip answered that read
+static __xdata uint8_t pse_force;	// 1: `poe load`, send the image also to a chip that has one
 
 
 /* --- I2C on GPIO46/47, open drain: the latches stay 0, the direction bits pull low --- */
@@ -517,6 +520,38 @@ static bool poe_chip_init(void)
 	fw2_ok = fw_check();
 	fw2_len = fw_len;
 
+	// The state the chip is in. After a restart of the switch without a
+	// power cycle (the `reset` command, a firmware update) the chip was not
+	// reset: it still has its image and still supplies power.
+	pse_at(base, PSE_REG_ARM);
+	st_ec_ok = pse_read();
+	st_ec = pse_buf[0];
+	// Bit 5 of 0xec: the chip has accepted an image. Leave such a chip
+	// alone, then the powered devices stay on. Only for a chip that wants
+	// the first image (RTL8238C): on the RTL8238C, bit 5 was 0 after a
+	// power cycle and 1 after a firmware update. This was not examined on
+	// an RTL8238B. `poe load` sends the image in any case.
+	if (!pse_force && st_ec_ok && st_ec != 0xff && (st_ec & 0x20)) {
+		pse_at(base, PSE_REG_CHIPSET);
+		if (pse_read() && pse_buf[0] == 2 && !pse_buf[1] && !pse_buf[2] && !pse_buf[3]) {
+			st_e8 = 2;
+			pse_img2 = 0;
+			st_step = 4;
+			print_string("0xec=0x");
+			print_byte(st_ec);
+			print_string(", the controller has its image, kept, ");
+			// All ports on, as after a download. A port that is on is not
+			// written, thus its device does not see a change.
+			for (port = 0; port < POE_PORTS; port++) {
+				pse_port(port);
+				pse_at(pse_dev_p, PSE_REG_STATUS);
+				if (pse_read() && ((pse_buf[2] >> (pse_ch_p << 1)) & 0x03) != 0x03)
+					pse_port_cfg(port, 1);
+			}
+			return true;
+		}
+	}
+
 	// Reset, then every port off
 	pse_set(0x20, 0, 0, 0);
 	pse_at(base, PSE_REG_RESET);
@@ -593,6 +628,8 @@ static bool poe_chip_init(void)
 	return true;
 }
 
+static void poe_start(void);
+
 void poe_chip_show(void) __banked
 {
 	print_string("Chip: ");
@@ -607,15 +644,26 @@ void poe_chip_show(void) __banked
 		print_byte(st_e8);
 		print_string(", image ");
 		itoa_short(pse_img2 ? fw2_len : fw1_len);
-		print_string(st_step == 3 ? " bytes loaded" : " bytes not loaded");
+		print_string(st_step == 3 ? " bytes loaded" : st_step == 4 ? " bytes kept" : " bytes not loaded");
 	} else {
 		print_string(", no image loaded");
+	}
+	if (st_ec_ok) {
+		print_string(", 0xec at start 0x");
+		print_byte(st_ec);
 	}
 	print_string(fw1_ok ? ", first image in flash ok" : ", first image in flash missing");
 	print_string(fw2_ok ? ", second image in flash ok\n" : ", second image in flash missing\n");
 }
 
+// `poe load`: reset the chip and send the image, also when the chip has one
 void poe_bringup(void) __banked
+{
+	pse_force = 1;
+	poe_start();
+}
+
+static void poe_start(void)
 {
 	print_string("\nPoE: loading RTL8238C firmware: ");
 
@@ -627,5 +675,6 @@ void poe_bringup(void) __banked
 
 void poe_init(void) __banked
 {
-	poe_bringup();
+	pse_force = 0;
+	poe_start();
 }
