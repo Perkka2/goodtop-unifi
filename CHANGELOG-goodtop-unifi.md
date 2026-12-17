@@ -7,6 +7,17 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.11.1 - 2026-12-17
+
+- The firmware contains RTLPlayground up to `6c88706`. These changes came from RTLPlayground:
+  - Three new boards: the Mercusys MS108GS-M2, the Sodola SGT0108S and the MokerLink 2G05110GS.
+    The boards of the Mercusys and of the Sodola have no UniFi model. The MokerLink uses a board
+    that the firmware had before.
+  - Corrections to the French text of the web interface.
+  - The file `AGENTS.md`, with the rules of RTLPlayground for work with AI agents.
+- The firmware with these changes was built for the GT-AFGW-SWTG218ANS. The host tests and the
+  check of all boards were correct. This version was not run on a switch.
+
 ## 1.11.0 - 2026-12-17
 
 - PoE devices keep their power during a restart of the switch without a power cycle also on a
