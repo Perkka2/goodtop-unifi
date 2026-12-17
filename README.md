@@ -236,8 +236,8 @@ UniFi can install a new version of this firmware. The switch downloads the image
 3. In UniFi, open the settings of the switch. Find the custom upgrade. In Network 10.6.109 it is
    in the **Manage** section. Enter the address. Start the upgrade.
 4. The switch downloads the image. This takes approximately one minute. Then the switch starts again and
-   installs the image. The restart interrupts the network for approximately 30 seconds. On a switch
-   with an RTL8238C, the PoE devices keep their power. Refer to "PoE power during a restart".
+   installs the image. The restart interrupts the network for approximately 30 seconds. The PoE devices
+   keep their power. Refer to "PoE power during a restart".
 
 The switch installs an image only if all of these are correct:
 
@@ -304,10 +304,12 @@ image to the PoE controller.
 A restart of the switch without a power cycle does not reset the PoE controller. The PoE controller
 keeps its image and continues to supply power. A firmware update is such a restart.
 
-From version 1.10.0, the firmware looks at the PoE controller before it sends the image. If an
-RTL8238C tells the firmware that it has an image, the firmware does not reset it and does not send
-the image. Thus the PoE devices keep their power during the restart. The log gives
-`the controller has its image, kept`, and the last line of `poe show` gives `image 8028 bytes kept`.
+The firmware looks at the PoE controller before it sends the image. If the PoE controller tells
+the firmware that it has an image, the firmware does not reset it and does not send the image.
+Thus the PoE devices keep their power during the restart. The log gives
+`the controller has its image, kept`, and the last line of `poe show` gives `image 8028 bytes kept`
+or `image 21164 bytes kept`. Version 1.10.0 does this for an RTL8238C. From version 1.11.0, the
+firmware does this for an RTL8238C and for an RTL8238B.
 
 After a power cycle, the PoE controller has no image, and the firmware sends the image as before.
 `poe load` always resets the PoE controller and sends the image.
@@ -318,8 +320,9 @@ cycle and `0x24` after a firmware update. With version 1.10.0, two access points
 during a firmware update from the web interface. A restart from the web interface or from UniFi
 was not tested.
 
-An RTL8238B always gets its image at the start, because its value after a power cycle is not known.
-Thus its PoE devices lose power during a restart.
+On a XikeStor SKS3200-8E1-P with an RTL8238B, the values were the same: `0x02` after a power cycle
+and `0x24` after a restart without a power cycle. Version 1.11.0 was not run on a switch with an
+RTL8238B.
 
 ### Update files from the vendors
 

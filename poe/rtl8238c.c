@@ -527,15 +527,14 @@ static bool poe_chip_init(void)
 	st_ec_ok = pse_read();
 	st_ec = pse_buf[0];
 	// Bit 5 of 0xec: the chip has accepted an image. Leave such a chip
-	// alone, then the powered devices stay on. Only for a chip that wants
-	// the first image (RTL8238C): on the RTL8238C, bit 5 was 0 after a
-	// power cycle and 1 after a firmware update. This was not examined on
-	// an RTL8238B. `poe load` sends the image in any case.
+	// alone, then the powered devices stay on. On an RTL8238C and on an
+	// RTL8238B, 0xec was 0x02 after a power cycle and 0x24 after a
+	// firmware update. `poe load` sends the image in any case.
 	if (!pse_force && st_ec_ok && st_ec != 0xff && (st_ec & 0x20)) {
 		pse_at(base, PSE_REG_CHIPSET);
-		if (pse_read() && pse_buf[0] == 2 && !pse_buf[1] && !pse_buf[2] && !pse_buf[3]) {
-			st_e8 = 2;
-			pse_img2 = 0;
+		if (pse_read()) {
+			st_e8 = pse_buf[0];
+			pse_img2 = pse_buf[0] != 2 || pse_buf[1] || pse_buf[2] || pse_buf[3];
 			st_step = 4;
 			print_string("0xec=0x");
 			print_byte(st_ec);

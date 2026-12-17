@@ -7,6 +7,16 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.11.0 - 2026-12-17
+
+- PoE devices keep their power during a restart of the switch without a power cycle also on a
+  switch with an RTL8238B. Version 1.10.0 did this only for an RTL8238C.
+- On a XikeStor SKS3200-8E1-P with an RTL8238B and version 1.10.0, register `0xec` was `0x02`
+  after a power cycle and `0x24` after a restart without a power cycle. These are the values of
+  the RTL8238C.
+- The firmware was built for the GT-AFGW-SWTG218ANS and for the XikeStor SKS3200-8E1-P. This
+  version was not run on a switch.
+
 ## 1.10.0 - 2026-12-14
 
 - PoE devices keep their power during a restart of the switch without a power cycle, on a switch
