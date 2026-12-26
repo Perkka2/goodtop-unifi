@@ -374,18 +374,22 @@ static void port_entry(UF_X uint8_t i)
 	key("up"); bool_(p->up);
 	key("is_uplink"); bool_(uf_self.uplink == i + 1);
 	lit(",\"flowctrl_rx\":false,\"flowctrl_tx\":false");
+	/* speed_caps is the bit mask of the controller: 1 and 2 = 10 Mbit/s half and full duplex,
+	 * 4 and 8 = 100 Mbit/s half and full duplex, 32 = 1 Gbit/s, 64 = 2.5 Gbit/s, 128 = 5 Gbit/s,
+	 * 256 = 10 Gbit/s, 1048576 = auto-negotiation. The Ports page of the controller fails on
+	 * a list when two ports are selected. */
 #if UF_PORT_SFP
 	if (i + 1 == UF_PORT_SFP) {
-		lit(",\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":[1000,2500,10000]");
+		lit(",\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":1048928");
 		sfp_module();
 	} else
 #endif
 #if UF_PORT_DUMMY
 	if (i + 1 == UF_PORT_DUMMY)
-		lit(",\"media\":\"GE\",\"max_speed\":10000,\"speed_caps\":[100,1000,2500,5000,10000]");
+		lit(",\"media\":\"GE\",\"max_speed\":10000,\"speed_caps\":1049068");
 	else
 #endif
-		lit(",\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":[10,100,1000,2500]");
+		lit(",\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":1048687");
 #if UF_POE_PORTS
 	if (i < UF_POE_PORTS) {
 		lit(",\"port_poe\":true,\"poe_caps\":3");

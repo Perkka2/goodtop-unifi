@@ -7,6 +7,19 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.11.2 - 2026-12-26
+
+- The Ports page of the controller no longer fails when two or more ports of the switch are
+  selected. The agent sent `speed_caps` as a list of speeds. The controller reads `speed_caps` as
+  a bit mask, thus the agent now sends a number: `1048687` for the copper ports, `1049068` for
+  port 9 of the 8-port shapes and `1048928` for the SFP+ port.
+- The bit values are from the web code of UniFi Network 10.6.109: 1 and 2 are 10 Mbit/s half and
+  full duplex, 4 and 8 are 100 Mbit/s half and full duplex, 32 is 1 Gbit/s, 64 is 2.5 Gbit/s,
+  128 is 5 Gbit/s, 256 is 10 Gbit/s and 1048576 is auto-negotiation.
+- The correction was tested with a simulated switch on UniFi Network 10.6.109. With the list,
+  the page gave an error for each selection of a second port. With the number, the page gave no
+  error. This version was not run on a switch and not tested on UniFi Network 11.
+
 ## 1.11.1 - 2026-12-17
 
 - The firmware contains RTLPlayground up to `6c88706`. These changes came from RTLPlayground:

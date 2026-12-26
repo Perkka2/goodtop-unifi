@@ -168,7 +168,7 @@ static void inform_sfp_empty(void)
 	n = uf_inform_build(out, sizeof(out) - 1);
 	CHECK(n > 0);
 	out[n] = 0;
-	CHECK(strstr((char *)out, "\"speed_caps\":[1000,2500,10000],\"sfp_found\":false,"));
+	CHECK(strstr((char *)out, "\"speed_caps\":1048928,\"sfp_found\":false,"));
 	CHECK(!strstr((char *)out, "sfp_vendor"));
 	memset(&uf_tele, 0, sizeof(uf_tele));
 }
@@ -332,9 +332,18 @@ static void pending_and_adoption(void)
 	CHECK(strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":") == strstr(strstr(plain, "\"port_idx\":4,"), "\"autoneg\":true,\"mac_table\""));
 	CHECK(strstr(plain, "\"num_port\":" NPORTS_STR ","));
 	CHECK(strstr(plain, "\"port_poe\":false"));
+	/* speed_caps is the bit mask of the controller (1 and 2 = 10 Mbit/s half and full, 4 and 8 =
+	 * 100 Mbit/s, 32 = 1 Gbit/s, 64 = 2.5 Gbit/s, 128 = 5 Gbit/s, 256 = 10 Gbit/s, 1048576 =
+	 * auto-negotiation). A list makes the Ports page of the controller fail when two ports are
+	 * selected. */
+	CHECK(!strstr(plain, "\"speed_caps\":["));
+	CHECK(strstr(plain, "\"media\":\"GE\",\"max_speed\":2500,\"speed_caps\":1048687,"));
+#if UF_PORT_DUMMY
+	CHECK(strstr(plain, "\"media\":\"GE\",\"max_speed\":10000,\"speed_caps\":1049068,"));
+#endif
 #if UF_PORT_SFP
 	/* the module in the cage is reported with the SFP+ port, and only there */
-	CHECK(strstr(plain, "\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":[1000,2500,10000],"
+	CHECK(strstr(plain, "\"media\":\"SFP+\",\"max_speed\":10000,\"speed_caps\":1048928,"
 			    "\"sfp_found\":true,\"sfp_vendor\":\"D-LINK\",\"sfp_part\":\"DEM-311GT\","
 			    "\"sfp_serial\":\"E60\\\"R28\",\"sfp_compliance\":\"1000BASE-SX\","));
 	CHECK(!strstr(strstr(plain, "\"sfp_found\"") + 1, "\"sfp_found\""));
