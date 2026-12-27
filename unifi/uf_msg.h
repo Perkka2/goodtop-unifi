@@ -71,13 +71,18 @@ struct uf_tlldp {
 
 /*
  * Clients: addresses the switch has learned, reported in the mac_table of their
- * port. One report carries at most UF_MACS_MAX of them and the next report
- * continues in the address table where this one stopped. Network 10.6.109
- * keeps a client for about 340 s after the last report that named it, so the
- * table has to come round within that time: with a report every 22 s that is
- * enough for some 300 clients.
+ * port. One report carries the clients that fit in the space that the rest of
+ * the inform leaves: at most UF_MACS_MAX, and at least UF_MACS_MIN when every
+ * other value has its longest form. The next report continues in the address
+ * table where this one stopped. Network 10.6.109 keeps a client for about
+ * 340 s after the last report that named it, so the table has to come round
+ * within that time: with a report every 22 s and UF_MACS_MIN clients in each
+ * that is enough for some 300 clients.
  */
-#define UF_MACS_MAX	24
+#define UF_MACS_MAX	96
+#define UF_MACS_MIN	24
+/* The most bytes of one client in the inform: {"mac":"02:00:00:00:00:00","vlan":4095}, */
+#define UF_MAC_JSON	40
 
 struct uf_tmac {
 	uint8_t port;		/* UniFi port */

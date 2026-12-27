@@ -293,8 +293,11 @@ UniFi adoption. It keeps the GCM nonce epoch.
 - The agent logs a rejected configuration with its error, the line number and the start of the
   line.
 - Clients: the agent puts the learned entries of the address table into the `mac_table` of their
-  port, as `mac` and `vlan`. The controller calculates the uptime itself. A report carries at most
-  `UF_MACS_MAX` (24) entries. The next report continues where the previous report stopped.
+  port, as `mac` and `vlan`. The controller calculates the uptime itself. A report carries the
+  entries that fit in the free space of the inform buffer: at most `UF_MACS_MAX` (96), and
+  `UF_MACS_MIN` (24) or more when all the other values have their longest form. The agent
+  builds the inform one time without clients to measure the free space. The next report
+  continues where the previous report stopped.
 
   Network 10.6.109 keeps a client for approximately 340 s after the last report that names it.
   Network 10.6.109 shows a port that is missing from a report as down. Thus only the clients

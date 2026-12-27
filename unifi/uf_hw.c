@@ -481,16 +481,17 @@ static void tele_lldp(void)
  * asks the table for the next valid entry at or after an index, so the cost
  * is per client and not per table slot. The index is kept between reports.
  */
-static __xdata uint16_t mac_next, m_first, m_ent;
-static __xdata uint8_t m_guard, m_port, m_up;
+static __xdata uint16_t mac_next, m_first, m_ent, m_guard;
+static __xdata uint8_t m_port, m_up, m_max;
 static __xdata struct uf_tmac * __xdata m_e;
 
-static void tele_macs(void)
+void uh_clients(__xdata uint8_t max) __banked
 {
+	m_max = max > UF_MACS_MAX ? UF_MACS_MAX : max;
 	uf_tele.nmacs = 0;
 	m_first = 0xffff;
 	m_up = uh_uplink_report();
-	for (m_guard = 0; m_guard < 4 * UF_MACS_MAX && uf_tele.nmacs < UF_MACS_MAX; m_guard++) {
+	for (m_guard = 0; m_guard < 4 * (uint16_t)m_max && uf_tele.nmacs < m_max; m_guard++) {
 		reg_read_m(RTL837x_TBL_DATA_0);
 		sfr_data[2] |= 0xc0;		/* method: next valid entry */
 		reg_write_m(RTL837x_TBL_DATA_0);
@@ -605,7 +606,7 @@ void uh_telemetry(void) __banked
 		stat_be64(uf_tele.cast[h_i][UF_TC_TX_BCAST]);
 	}
 	tele_lldp();
-	tele_macs();
+	uf_tele.nmacs = 0;	/* uh_clients() gives the clients */
 	tele_sys();
 #if UF_PORT_SFP
 	tele_sfp();

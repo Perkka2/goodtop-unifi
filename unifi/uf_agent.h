@@ -12,7 +12,7 @@
 #include "uf_port.h"
 
 /* The inform JSON takes up to 0.8 KiB per reported port, and 1 KiB for the
- * UF_MACS_MAX clients of one report */
+ * UF_MACS_MIN clients that each report has room for */
 #ifndef UF_TX_SIZE
 #if UF_NPORTS <= 5
 #define UF_TX_SIZE	7680

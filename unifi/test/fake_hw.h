@@ -26,6 +26,10 @@ extern int fk_disc_requests;
 extern char fk_log[8192];
 extern int fk_reboots;
 extern uint8_t fk_locate, fk_cycle_port;
+/* fk_clients: the clients the switch has, -1 for the three fixed ones. fk_clients_max: the
+ * number the agent asked for. fk_tele_worst: uh_telemetry() gives the longest values. */
+extern int fk_clients, fk_clients_max, fk_tele_worst;
+void fk_worst_tele(void);
 extern int fk_lldp;		/* 1: the agent turned LLDP on */
 /* Firmware staging area, in fk_flash like the rest */
 #define FK_FW_START	0x80000

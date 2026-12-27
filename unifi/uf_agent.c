@@ -56,6 +56,7 @@ static UF_X uint8_t a_key[16];
 static UF_X uint8_t a_iv[16];
 static UF_X uint8_t a_mode;
 static UF_X uint16_t a_n;
+static UF_X uint16_t a_room;		/* clients that fit in this inform */
 static UF_X uint32_t a_now;
 static UF_X uint8_t * UF_X a_p;		/* response plaintext */
 static UF_X uint8_t a_auth;		/* response GCM tag verified */
@@ -269,6 +270,17 @@ static void start_inform(void)
 	uf_self.adopted = adopted();
 	uh_telemetry();
 	a_n = uf_inform_build(uf_tx + TX_PLAIN, UF_TX_SIZE - TX_PLAIN - 16);
+	if (a_n) {
+		/* The clients that fit in the space that is left. With clients, the
+		 * inform is built a second time. */
+		a_room = (UF_TX_SIZE - TX_PLAIN - 16 - a_n) / UF_MAC_JSON;
+		if (a_room > UF_MACS_MAX)
+			a_room = UF_MACS_MAX;
+		if (a_room)
+			uh_clients((uint8_t)a_room);
+		if (uf_tele.nmacs)
+			a_n = uf_inform_build(uf_tx + TX_PLAIN, UF_TX_SIZE - TX_PLAIN - 16);
+	}
 	if (!a_n) {
 		uh_log("unifi: inform document too large", 0);
 		schedule(uf_agent.interval);

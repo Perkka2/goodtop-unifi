@@ -7,6 +7,20 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.13.0 - 2026-12-27
+
+- One inform now contains the clients that fit in the free space of the inform buffer. Before,
+  one inform contained a maximum of 24 clients. The maximum is now 96. An inform in which all the
+  other values have their longest form still has space for 24 clients or more.
+- The agent builds the inform two times when there are clients: one time without the clients to
+  measure the free space, and one time with the clients.
+- The agent uses 653 bytes more external RAM, for the longer client list. On the
+  GT-AFGW-SWTG218ANS, 39,937 of 49,151 bytes are now in use.
+- The agent makes a maximum of four lookups in the address table for each client that it can
+  send. Thus the maximum is now 384 lookups for each inform. Before, the maximum was 96.
+  The entries on the uplink port use lookups but are not sent.
+- This version was not run on a switch. The time of the lookups on a switch is not known.
+
 ## 1.12.0 - 2026-12-27
 
 - An adopted switch now starts LLDP: at adoption and at each start. Before, LLDP was on only

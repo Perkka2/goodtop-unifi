@@ -22,8 +22,10 @@ void uh_log_x(UF_C const char * UF_X msg, UF_X const char * UF_X s) UF_BANKED;
 /* Management IP when the interface is usable, else returns 0 */
 uint8_t uh_ip(UF_X uint8_t * UF_X ip) UF_BANKED;
 
-/* Fills uf_tele from the switch */
+/* Fills uf_tele from the switch, without the clients */
 void uh_telemetry(void) UF_BANKED;
+/* Fills uf_tele.mac with the next clients of the address table: max at most (<= UF_MACS_MAX) */
+void uh_clients(UF_X uint8_t max) UF_BANKED;
 /* UniFi port (1..UF_NPORTS) the controller's packets arrive on, 0 when unknown */
 uint8_t uh_uplink(void) UF_BANKED;
 /* UniFi port toward the default gateway, reported as the uplink; uh_uplink() when unknown */

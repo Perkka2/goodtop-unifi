@@ -174,7 +174,7 @@ The UniFi model has 10 ports. This switch has 9 ports.
 
 The switch accepts settings for port 9. These settings have no effect.
 
-UniFi shows the clients of each port. One report to the controller contains a maximum of 24 clients. The next
+UniFi shows the clients of each port. One report to the controller contains the clients that fit in the report: a maximum of 96, and 24 or more when the other data is at its largest. The next
 report continues with the next clients. Thus a new client can take some reports to show. The controller removes
 a client approximately 5 minutes after the switch last reported it. The switch does not report the clients behind the uplink port.
 

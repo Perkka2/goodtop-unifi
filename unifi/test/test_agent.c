@@ -230,32 +230,12 @@ static void inform_worst_case(void)
 	memset(uf_self.version, '9', UF_FWVER_LEN - 1);
 	uf_self.version[UF_FWVER_LEN - 1] = 0;
 	uf_self.uplink = 1;
-	memset(&uf_tele, 0xff, sizeof(uf_tele));
-	for (int i = 0; i < UF_MACS_MAX; i++)	/* nmacs is 0xff: more than there is room for */
-		uf_tele.mac[i].port = UF_NPORTS;
-	for (int i = 0; i < UF_LLDP_MAX; i++) {
-		uf_tele.lldp[i].port = UF_NPORTS;
-		uf_tele.lldp[i].id_is_mac = 0;
-		memset(uf_tele.lldp[i].id, '"', UF_LLDP_ID_LEN - 1);
-		uf_tele.lldp[i].id[UF_LLDP_ID_LEN - 1] = 0;
-	}
+	fk_worst_tele();
+	uf_tele.nmacs = UF_MACS_MIN;	/* the clients that fit in each inform */
 	memset(&uf_live, 0, sizeof(uf_live));
 	uf_live.has_name = UF_PALL;
-	for (int i = 0; i < UF_NPORTS; i++) {
-		uf_tele.p[i].speed = 10000;
-#if UF_POE_PORTS
-		uf_tele.p[i].poe_class = 8;
-#endif
+	for (int i = 0; i < UF_NPORTS; i++)
 		memset(uf_live.name[i], '"', UF_NAME_LEN - 1);	/* escaped: two bytes each */
-	}
-#if UF_PORT_SFP
-	memset(uf_tele.sfp_vendor, '"', UF_SFP_STR_LEN - 1);
-	uf_tele.sfp_vendor[UF_SFP_STR_LEN - 1] = 0;
-	memcpy(uf_tele.sfp_part, uf_tele.sfp_vendor, UF_SFP_STR_LEN);
-	memcpy(uf_tele.sfp_serial, uf_tele.sfp_vendor, UF_SFP_STR_LEN);
-	uf_tele.sfp_id[0] = 0;
-	uf_tele.sfp_id[2] = 0x08;	/* the longest text */
-#endif
 	/* what uf_agent leaves for the JSON: HTTP header, TNBU header, GCM tag */
 	n = uf_inform_build(big, UF_TX_SIZE - UF_HTTP_HDR_MAX - UF_TNBU_HDR - 16);
 	CHECK(n > 0);
@@ -1573,6 +1553,50 @@ static void xfer_and_resp(void)
 	}
 }
 
+static int count_clients(void)
+{
+	int n = 0;
+
+	for (const char *p = plain; (p = strstr(p, "{\"mac\":\"02:c2:")); p++)
+		n++;
+	return n;
+}
+
+/* The agent fills the space that the rest of the inform leaves with clients */
+static void clients_fill_the_inform(void)
+{
+	const int limit = UF_TX_SIZE - UF_HTTP_HDR_MAX - UF_TNBU_HDR - 16;
+
+	/* an ordinary inform has room for many more clients than the least number */
+	fk_reset_flash();
+	fk_clients = 200;
+	boot();
+	CHECK(run_until_busy(5));
+	CHECK(take_request(defkey) > 0);
+	CHECK(fk_clients_max > 2 * UF_MACS_MIN);
+#if UF_NPORTS > 5
+	CHECK_EQ(fk_clients_max, UF_MACS_MAX);
+#endif
+	CHECK_EQ(count_clients(), fk_clients_max);
+	uf_agent_done(UF_XR_ABORT);
+
+	/* an inform with the longest values has room for fewer: the agent asks for
+	 * the clients that fit, and the inform is still sent */
+	fk_tele_worst = 1;
+	boot();
+	CHECK(run_until_busy(5));
+	CHECK(take_request(defkey) > 0);
+	CHECK(fk_clients_max >= UF_MACS_MIN);
+	CHECK(fk_clients_max < UF_MACS_MAX);
+	CHECK_EQ(count_clients(), fk_clients_max);
+	CHECK((int)strlen(plain) <= limit);
+	CHECK(limit - (int)strlen(plain) < 2 * UF_MAC_JSON);
+	CHECK(!strstr(fk_log, "too large"));
+	uf_agent_done(UF_XR_ABORT);
+	fk_tele_worst = 0;
+	fk_clients = -1;
+}
+
 void test_agent(void)
 {
 	ut_unhex("ba86f2bbe107c7c57eb5f2690775c712", defkey, 16);
@@ -1603,4 +1627,5 @@ void test_agent(void)
 	backoff();
 	store_faults();
 	nonce_uniqueness();
+	clients_fill_the_inform();
 }

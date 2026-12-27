@@ -86,18 +86,23 @@ void uh_log_x(const char *m, const char *s) { printf("[%4u] %s%s\n", uh_uptime()
 uint8_t uh_ip(uint8_t *ip) { memcpy(ip, my_ip, 4); return 1; }
 static uint8_t locating;
 
-void uh_telemetry(void)
+/* two clients on port 3 */
+void uh_clients(uint8_t max)
 {
-	uf_tele.locating = locating;
-	/* two clients on port 3 */
-	uf_tele.nmacs = 2;
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < 2 && i < max; i++) {
 		uf_tele.mac[i].port = 3;
 		memcpy(uf_tele.mac[i].mac, "\x02\xc4\x03\x00\x00", 5);
 		uf_tele.mac[i].mac[5] = (uint8_t)(i + 1);
 		uf_tele.mac[i].vlan[0] = 0;
 		uf_tele.mac[i].vlan[1] = 1;
+		uf_tele.nmacs = (uint8_t)(i + 1);
 	}
+}
+
+void uh_telemetry(void)
+{
+	uf_tele.locating = locating;
+	uf_tele.nmacs = 0;
 	for (int i = 0; i < UF_NPORTS; i++) {
 		memset(&uf_tele.p[i], 0, sizeof(uf_tele.p[i]));
 		uf_tele.p[i].enabled = 1;

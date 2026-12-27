@@ -25,6 +25,7 @@ char fk_log[8192];
 int fk_reboots;
 uint8_t fk_locate, fk_cycle_port;
 int fk_lldp;
+int fk_clients = -1, fk_clients_max, fk_tele_worst;
 int fk_fw_ok = 1;
 int fk_fw_opens, fk_fw_commits;
 
@@ -108,6 +109,58 @@ uint8_t uh_ip(uint8_t *ip)
 	return (uint8_t)fk_ip_ready;
 }
 
+/* The longest values that the inform can carry, but for the clients */
+void fk_worst_tele(void)
+{
+	memset(&uf_tele, 0xff, sizeof(uf_tele));
+	for (int i = 0; i < UF_MACS_MAX; i++)
+		uf_tele.mac[i].port = UF_NPORTS;
+	for (int i = 0; i < UF_LLDP_MAX; i++) {
+		uf_tele.lldp[i].port = UF_NPORTS;
+		uf_tele.lldp[i].id_is_mac = 0;
+		memset(uf_tele.lldp[i].id, '"', UF_LLDP_ID_LEN - 1);
+		uf_tele.lldp[i].id[UF_LLDP_ID_LEN - 1] = 0;
+	}
+	for (int i = 0; i < UF_NPORTS; i++) {
+		uf_tele.p[i].speed = 10000;
+#if UF_POE_PORTS
+		uf_tele.p[i].poe_class = 8;
+#endif
+	}
+#if UF_PORT_SFP
+	memset(uf_tele.sfp_vendor, '"', UF_SFP_STR_LEN - 1);
+	uf_tele.sfp_vendor[UF_SFP_STR_LEN - 1] = 0;
+	memcpy(uf_tele.sfp_part, uf_tele.sfp_vendor, UF_SFP_STR_LEN);
+	memcpy(uf_tele.sfp_serial, uf_tele.sfp_vendor, UF_SFP_STR_LEN);
+	uf_tele.sfp_id[0] = 0;
+	uf_tele.sfp_id[2] = 0x08;	/* the longest text */
+#endif
+}
+
+void uh_clients(uint8_t max)
+{
+	fk_clients_max = max;
+	if (fk_clients < 0) {
+		/* two clients on port 3 and one on port 6, not in port order */
+		if (max < 3)
+			return;
+		uf_tele.nmacs = 3;
+		uf_tele.mac[0].port = 3; memcpy(uf_tele.mac[0].mac, "\x02\xc1\x03\x00\x00\x01", 6); uf_tele.mac[0].vlan[0] = 0; uf_tele.mac[0].vlan[1] = 1;
+		uf_tele.mac[1].port = UF_NPORTS > 5 ? 6 : 5; memcpy(uf_tele.mac[1].mac, "\xa8\x20\x66\x35\x07\x5c", 6); uf_tele.mac[1].vlan[0] = 0x0f; uf_tele.mac[1].vlan[1] = 0xfe;
+		uf_tele.mac[2].port = 3; memcpy(uf_tele.mac[2].mac, "\x02\xc1\x03\x00\x00\x02", 6); uf_tele.mac[2].vlan[0] = 0; uf_tele.mac[2].vlan[1] = 20;
+		return;
+	}
+	/* fk_clients clients with the longest VLAN number, spread over the ports */
+	for (int i = 0; i < fk_clients && i < max; i++) {
+		struct uf_tmac *e = &uf_tele.mac[uf_tele.nmacs++];
+		e->port = (uint8_t)(1 + i % UF_NPORTS);
+		memcpy(e->mac, "\x02\xc2\x00\x00\x00", 5);
+		e->mac[5] = (uint8_t)i;
+		e->vlan[0] = 0x0f;
+		e->vlan[1] = 0xfe;
+	}
+}
+
 void uh_telemetry(void)
 {
 #if UF_PORT_SFP
@@ -123,11 +176,12 @@ void uh_telemetry(void)
 	uf_tele.mem_total = 49151;
 	uf_tele.mem_used = 41709;
 	uf_tele.temp = 41;
-	/* two clients on port 3 and one on port 6, not in port order */
-	uf_tele.nmacs = 3;
-	uf_tele.mac[0].port = 3; memcpy(uf_tele.mac[0].mac, "\x02\xc1\x03\x00\x00\x01", 6); uf_tele.mac[0].vlan[0] = 0; uf_tele.mac[0].vlan[1] = 1;
-	uf_tele.mac[1].port = UF_NPORTS > 5 ? 6 : 5; memcpy(uf_tele.mac[1].mac, "\xa8\x20\x66\x35\x07\x5c", 6); uf_tele.mac[1].vlan[0] = 0x0f; uf_tele.mac[1].vlan[1] = 0xfe;
-	uf_tele.mac[2].port = 3; memcpy(uf_tele.mac[2].mac, "\x02\xc1\x03\x00\x00\x02", 6); uf_tele.mac[2].vlan[0] = 0; uf_tele.mac[2].vlan[1] = 20;
+	uf_tele.nmacs = 0;
+	if (fk_tele_worst) {
+		fk_worst_tele();
+		uf_tele.nmacs = 0;
+		return;
+	}
 	uf_tele.locating = fk_locate;
 	uf_tele.lldp[0].port = 1;
 	memcpy(uf_tele.lldp[0].chassis, "\x02\xaa\xbb\xcc\xdd\xee", 6);
