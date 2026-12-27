@@ -378,8 +378,9 @@ the same network, restarted after approximately 2 minutes, and stayed adopted.
 - 10/100 links report full duplex unless the link is forced.
 - The load is the share of 5 ms ticks in which the main loop was awake. The memory figure is the
   external RAM that the linker allocated. This figure does not change.
-- The agent reports LLDP neighbours only when LLDP is on (`lldp on`). The agent reports one
-  neighbour for each port, and a maximum of 8 neighbours.
+- An adopted switch starts LLDP at adoption and at each start, because the controller has no
+  LLDP setting and uses the neighbours to find the uplink. `lldp off` stops LLDP until the next
+  start. The agent reports one neighbour for each port, and a maximum of 8 neighbours.
 - The agent reports PoE only with `USWED37` on a board with a PoE driver.
 - Internal RAM is almost full. New code must keep its temporary values in XDATA, and must not
   use the 32-bit division helpers.

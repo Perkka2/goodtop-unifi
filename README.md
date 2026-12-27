@@ -123,7 +123,7 @@ A function that is not available has one of these causes:
 | Byte counters for each port (traffic in UniFi) | 🟢 Tested |  |
 | Broadcast and multicast counters for each port | 🟢 Tested |  |
 | Client lists for each port | 🟢 Tested |  |
-| LLDP neighbours and topology in UniFi | 🟢 Tested | Needs `lldp on`. |
+| LLDP neighbours and topology in UniFi | 🟢 Tested | An adopted switch starts LLDP. |
 | Processor load and memory use | 🟢 Tested |  |
 | Temperature | 🟢 Tested |  |
 | Overheating flag (chip at 100 °C or more) | 🟢 Tested | The flag arrives. It was not tested at 100 °C. |
@@ -568,7 +568,7 @@ Add these lines in **System > Startup configuration**. Save the configuration. T
 | `unifi uplink 3` | Sets port 3 as the uplink port and as the protected port. |
 | `passwd ...` | Sets the password of the web interface. |
 | `unifi budget 120` | Sets the PoE power in watts that the switch reports to the controller. The default is 120. |
-| `lldp on` | Starts LLDP. The switch then reports its LLDP neighbours to the controller. |
+| `lldp on` | Starts LLDP before adoption. An adopted switch starts LLDP without this line. |
 | `ip 192.168.1.240` | Sets a fixed address. Remove the `ip dhcp` line. Add `gw` and `netmask`. |
 
 The switch finds two ports automatically:

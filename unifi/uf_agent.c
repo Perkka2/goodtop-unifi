@@ -201,6 +201,8 @@ void uf_agent_init(UF_X const uint8_t * UF_X mac, UF_X const uint8_t * UF_X ctrl
 		uf_state.ctrl_port = ctrl_port;
 	}
 	uf_self.adopted = adopted();
+	if (uf_self.adopted)
+		uh_lldp_on();
 	/* Re-apply the configuration this device last had from the controller,
 	 * and report its cfgversion: the controller does not re-provision a
 	 * device that rebooted (it answers "?" with noop). */
@@ -470,6 +472,7 @@ static void adopt(void)
 	uf_memset(uf_agent.nonce_ctr, 0, 8);
 	uf_agent.epoch_ok = 1;
 	uf_self.adopted = 1;
+	uh_lldp_on();
 	if (!was)
 		uf_self.cfgversion[0] = 0;
 	uh_log("unifi: adopted, GCM: ", uf_mgmt.use_gcm);

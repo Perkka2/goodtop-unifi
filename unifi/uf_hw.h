@@ -40,6 +40,9 @@ void uh_udp_discovery(void) UF_BANKED;
 void uh_reboot(void) UF_BANKED;
 /* Blink the LEDs so the switch can be found (on = 1), or stop */
 void uh_locate(UF_X uint8_t on) UF_BANKED;
+/* Turn LLDP on. The controller has no LLDP setting: it expects the neighbours of an adopted
+ * switch, and puts the clients on the wrong device without them */
+void uh_lldp_on(void) UF_BANKED;
 /* Take PoE off UniFi port p for a few seconds */
 void uh_poe_cycle(UF_X uint8_t p) UF_BANKED;
 

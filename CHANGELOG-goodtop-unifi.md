@@ -7,6 +7,18 @@ The rules are in "Versions" in [README.md](README.md). The versions up to 1.5.1 
 afterwards, from the commits. The images built from those commits all report 1.0.0, with the
 commit after it.
 
+## 1.12.0 - 2026-12-27
+
+- An adopted switch now starts LLDP: at adoption and at each start. Before, LLDP was on only
+  with the line `lldp on` in the configuration. The controller has no LLDP setting. It uses the
+  LLDP neighbours to find the uplink of the switch.
+- In tests with simulated switches on UniFi Network 10.6.109, the controller moved clients
+  between the switch and the device above it at each inform when the switch reported no
+  neighbours and had two or more clients on a port. With neighbours, the clients stayed on the
+  switch.
+- `lldp off` stops LLDP until the next start of an adopted switch.
+- This version was not run on a switch.
+
 ## 1.11.2 - 2026-12-26
 
 - The Ports page of the controller no longer fails when two or more ports of the switch are

@@ -389,8 +389,10 @@ static void pending_and_adoption(void)
 	CHECK(run_until_busy(15));
 	CHECK(take_request(defkey) > 0);
 	fk_apply_count = 0;
+	CHECK_EQ(fk_lldp, 0);	/* LLDP stays as the configuration left it until adoption */
 	respond(setparam_adopt, 0);
 	CHECK(uf_self.adopted);
+	CHECK_EQ(fk_lldp, 1);	/* the controller expects the neighbours of an adopted switch */
 	CHECK(uf_state.flags == (UF_SF_ADOPTED | UF_SF_GCM));
 	CHECK(!memcmp(uf_state.authkey, authkey, 16));
 	CHECK_EQ(fk_apply_count, 0);	/* CBC system_cfg is never applied */
@@ -792,8 +794,10 @@ static void reboot_resumes(void)
 
 	fk_uptime = 5;
 	memset(&fk_applied, 0, sizeof(fk_applied));
+	fk_lldp = 0;
 	boot();
 	CHECK(uf_self.adopted);
+	CHECK_EQ(fk_lldp, 1);	/* an adopted switch turns LLDP on at each start */
 	/* the stored plan is applied at boot and its cfgversion reported, since the
 	 * controller answers a rebooted device's "?" with noop */
 	CHECK_EQ(fk_apply_count, applies + 1);
@@ -1285,8 +1289,10 @@ static void forget(void)
 	CHECK_EQ(uf_state.cfgversion[0], 0);
 	CHECK(!memcmp(uf_state.epoch, epoch, 8));
 	/* survives a reboot as unadopted, with the epoch kept */
+	fk_lldp = 0;
 	boot();
 	CHECK(!uf_self.adopted);
+	CHECK_EQ(fk_lldp, 0);
 	CHECK(!memcmp(uf_state.epoch, epoch, 8));
 	CHECK(run_until_busy(5));
 	CHECK(take_request(defkey) > 0);

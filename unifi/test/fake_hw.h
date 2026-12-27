@@ -26,6 +26,7 @@ extern int fk_disc_requests;
 extern char fk_log[8192];
 extern int fk_reboots;
 extern uint8_t fk_locate, fk_cycle_port;
+extern int fk_lldp;		/* 1: the agent turned LLDP on */
 /* Firmware staging area, in fk_flash like the rest */
 #define FK_FW_START	0x80000
 extern int fk_fw_ok;		/* 0: there is no staging area */

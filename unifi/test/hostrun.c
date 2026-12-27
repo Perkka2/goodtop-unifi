@@ -121,6 +121,7 @@ void uh_telemetry(void)
 }
 void uh_reboot(void) { printf("[%4u] reboot\n", uh_uptime()); }
 void uh_locate(uint8_t on) { locating = on; printf("[%4u] locate %u\n", uh_uptime(), on); }
+void uh_lldp_on(void) { printf("[%4u] LLDP on\n", uh_uptime()); }
 void uh_poe_cycle(uint8_t p) { printf("[%4u] PoE cycle port %u\n", uh_uptime(), p); }
 uint8_t uh_uplink(void) { return 1; }
 uint8_t uh_uplink_report(void) { return 1; }

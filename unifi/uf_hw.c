@@ -36,6 +36,7 @@
 #include "uf_http.h"
 #include "uf_glue.h"
 #include "rtl837x_lldp.h"
+#include "rtl837x_trap.h"
 #include "rtl837x_stp.h"
 #include "syslog.h"
 #include "ntp.h"
@@ -1212,6 +1213,17 @@ void uh_reboot(void) __banked
 }
 
 /* All LED outputs are switched off and on again twice a second */
+extern __xdata bool lldp_enabled;
+
+/* The same as the command "lldp on" */
+void uh_lldp_on(void) __banked
+{
+	if (lldp_enabled)
+		return;
+	lldp_enabled = 1;
+	trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_TRAP);
+}
+
 void uh_locate(__xdata uint8_t on) __banked
 {
 	if (on && !locating) {
